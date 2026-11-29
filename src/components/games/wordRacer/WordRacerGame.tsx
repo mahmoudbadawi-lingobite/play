@@ -174,9 +174,9 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
     const HY = H * 0.36; // top of the ground band
     void 0;
     const HR = ROADS[theme]?.hz ?? HY; const road = (z: number) => { const t = 1 - Math.pow(1 - z, 2.0); const y = HR + (H * 0.98 - HR) * t; const half = W * ((ROADS[theme] ? 0.004 : 0.1) + (ROADS[theme] ? 0.556 : 0.46) * t); return { y, t, half }; };
-    const setLane = (d: number) => { if (!s.hit) s.tx = Math.max(0, Math.min(2, s.tx + d)); };
+    const setLane = (d: number) => { if (!s.hit) { const n = Math.max(0, Math.min(2, s.tx + d)); if (n !== s.tx) sfx.play('squeal'); s.tx = n; } };
     const key = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') setLane(-1); if (e.key === 'ArrowRight') setLane(1); };
-    const down = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width; s.tx = x < 1 / 3 ? 0 : x < 2 / 3 ? 1 : 2; };
+    const down = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width; const n = x < 1 / 3 ? 0 : x < 2 / 3 ? 1 : 2; if (n !== s.tx && !s.hit) sfx.play('squeal'); s.tx = n; };
     window.addEventListener('keydown', key); cv.addEventListener('pointerdown', down);
 
     const wrap = (txt: string, maxW: number, size: number) => { ctx.font = `800 ${size}px system-ui, sans-serif`; const w = txt.split(' '); const lines: string[] = []; let cur = ''; for (const x of w) { const t = cur ? cur + ' ' + x : x; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = x; } else cur = t; } lines.push(cur); return lines; };
