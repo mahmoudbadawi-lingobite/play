@@ -1,0 +1,193 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GameProps } from '../GameShell';
+import type { ContentItem } from '../../../types';
+import { tr } from '../../../i18n/tr';
+
+const BASE = `${import.meta.env.BASE_URL}word-racer/`;
+const THEMES = [
+  { id: 'forest', label: 'Bamboo Forest', icon: '🎋' },
+  { id: 'city', label: 'Toy City', icon: '🏙️' },
+  { id: 'space', label: 'Space', icon: '🪐' },
+] as const;
+const CARS = [
+  { id: 'blue', color: '#2f6bff' },
+  { id: 'red', color: '#ff4d4d' },
+  { id: 'green', color: '#22b573' },
+] as const;
+const MAX_Q = 10;
+// Files in public/word-racer carry a numeric prefix (added by the GitHub uploader).
+const FILE_NO: Record<string, number> = { 'bg-city': 1, 'bg-forest': 2, 'bg-space': 3, 'car-blue': 4, 'car-red': 5, 'car-green': 6, 'turbo': 7, 'crash': 8, 'finish': 9, 'board': 10, 'beam': 11, 'pillar': 12 };
+
+type ThemeId = (typeof THEMES)[number]['id'];
+type CarId = (typeof CARS)[number]['id'];
+interface Opt { label: string; ok: boolean }
+interface Q { clue: string; opts: Opt[] }
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+function shuffle<T>(a: T[]): T[] { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
+
+function buildQuestions(items: ContentItem[]): Q[] {
+  return shuffle(items).slice(0, Math.min(MAX_Q, items.length)).map((item) => {
+    const seen = new Set([norm(item.term)]);
+    const wrong: string[] = [];
+    for (const w of item.wrong ?? []) { const k = norm(w); if (k && !seen.has(k) && wrong.length < 2) { seen.add(k); wrong.push(w.trim()); } }
+    for (const o of shuffle(items)) {
+      if (wrong.length >= 2) break;
+      const k = norm(o.term); if (!k || seen.has(k)) continue; seen.add(k); wrong.push(o.term.trim());
+    }
+    const opts = shuffle<Opt>([{ label: item.term.trim().split(/\s*[/|]\s*/)[0], ok: true }, ...wrong.map((label) => ({ label, ok: false }))]);
+    return { clue: item.clue, opts };
+  });
+}
+
+function loadImg(name: string): Promise<HTMLImageElement> {
+  return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = `${BASE}${FILE_NO[name]}-${name}.webp`; });
+}
+
+export function WordRacerGame({ items, onFinish }: GameProps) {
+  const [phase, setPhase] = useState<'menu' | 'play'>('menu');
+  const [theme, setTheme] = useState<ThemeId>('forest');
+  const [car, setCar] = useState<CarId>('blue');
+  const [ready, setReady] = useState(false);
+  const imgs = useRef<Record<string, HTMLImageElement>>({});
+  const questions = useMemo(() => buildQuestions(items), [items]);
+
+  useEffect(() => {
+    const names = ['bg-forest', 'bg-city', 'bg-space', 'car-blue', 'car-red', 'car-green', 'board', 'beam', 'pillar', 'turbo', 'crash', 'finish'];
+    Promise.all(names.map(loadImg)).then((arr) => { names.forEach((n, i) => (imgs.current[n] = arr[i])); setReady(true); });
+  }, []);
+
+  if (phase === 'menu') {
+    return (
+      <div className="card-surface p-6 text-center">
+        <div className="text-5xl">🏎️</div>
+        <h2 className="mt-2 font-display text-2xl font-bold text-primary">{tr('Word Racer')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{tr('Steer into the lane with the right answer. Right = turbo! Wrong = crash!')}</p>
+        <p className="mt-5 text-sm font-semibold text-primary">{tr('Choose your track')}</p>
+        <div className="mt-2 flex justify-center gap-2">
+          {THEMES.map((t) => (
+            <button key={t.id} onClick={() => setTheme(t.id)} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${theme === t.id ? 'border-secondary bg-secondary/15 text-primary' : 'border-border text-muted-foreground'}`}>
+              <span className="mr-1">{t.icon}</span>{tr(t.label)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-sm font-semibold text-primary">{tr('Choose your car')}</p>
+        <div className="mt-2 flex justify-center gap-3">
+          {CARS.map((c) => (
+            <button key={c.id} onClick={() => setCar(c.id)} className={`rounded-xl border p-2 ${car === c.id ? 'border-secondary bg-secondary/15' : 'border-border'}`} aria-label={c.id}>
+              <img src={`${BASE}${FILE_NO[`car-${c.id}`]}-car-${c.id}.webp`} alt="" className="h-14 w-auto" />
+            </button>
+          ))}
+        </div>
+        <button disabled={!ready} onClick={() => setPhase('play')} className="mt-6 w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground disabled:opacity-40">
+          {ready ? tr('Start race') : tr('Loading game...')}
+        </button>
+      </div>
+    );
+  }
+  return <Race questions={questions} theme={theme} car={car} imgs={imgs.current} onFinish={onFinish} />;
+}
+
+function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme: ThemeId; car: CarId; imgs: Record<string, HTMLImageElement>; onFinish: GameProps['onFinish'] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [hud, setHud] = useState({ i: 0, score: 0, msg: '' as string, ok: true });
+  const g = useRef({ lane: 1, tx: 1, gate: 1, speed: 0.3, dist: 0, i: 0, score: 0, hit: false, shake: 0, boost: 0, crash: 0, msgT: 0, done: false, finishT: 0 });
+  const finishRef = useRef(onFinish); finishRef.current = onFinish;
+
+  useEffect(() => {
+    const cv = ref.current!; const ctx = cv.getContext('2d')!;
+    const W = 720, H = 960; cv.width = W; cv.height = H;
+    const s = g.current; let raf = 0; let last = performance.now();
+    const HY = H * 0.36; // top of the ground band
+    void 0;
+    const road = (z: number) => { const t = 1 - Math.pow(1 - z, 2.0); const y = HY + (H * 0.98 - HY) * t; const half = W * (0.1 + 0.46 * t); return { y, t, half }; };
+    const setLane = (d: number) => { if (!s.hit) s.tx = Math.max(0, Math.min(2, s.tx + d)); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'ArrowLeft') setLane(-1); if (e.key === 'ArrowRight') setLane(1); };
+    const down = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width; s.tx = x < 1 / 3 ? 0 : x < 2 / 3 ? 1 : 2; };
+    window.addEventListener('keydown', key); cv.addEventListener('pointerdown', down);
+
+    const wrap = (txt: string, maxW: number, size: number) => { ctx.font = `800 ${size}px system-ui, sans-serif`; const w = txt.split(' '); const lines: string[] = []; let cur = ''; for (const x of w) { const t = cur ? cur + ' ' + x : x; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = x; } else cur = t; } lines.push(cur); return lines; };
+    const outlined = (t: string, x: number, y: number, fill = '#fff', stroke = '#3b2410', lw = 6) => { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(t, x, y); ctx.fillStyle = fill; ctx.fillText(t, x, y); };
+
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const q = questions[Math.min(s.i, questions.length - 1)];
+      if (!s.done) {
+        s.lane += (s.tx - s.lane) * Math.min(1, dt * 10);
+        s.speed += ((0.3 + s.i * 0.015) - s.speed) * dt * 0.8;
+        s.gate -= s.speed * dt * 0.42; s.dist += s.speed * dt;
+        if (s.gate <= 0.05 && !s.hit) {
+          s.hit = true; const lane = Math.round(s.tx); const ok = q.opts[lane].ok;
+          if (ok) { s.score++; s.speed = 1.1; s.boost = 1; setHud((h) => ({ ...h, score: s.score, msg: tr('TURBO!'), ok: true })); }
+          else { s.speed = 0.1; s.shake = 1; s.crash = 1; setHud((h) => ({ ...h, msg: `${tr('Correct answer:')} ${q.opts.find((o) => o.ok)!.label}`, ok: false })); }
+          s.msgT = 1.2;
+          setTimeout(() => {
+            s.i++;
+            if (s.i >= questions.length) { s.done = true; s.finishT = 1; setTimeout(() => finishRef.current(Math.round((s.score / questions.length) * 100)), 1100); }
+            else { s.gate = 1; s.hit = false; setHud((h) => ({ ...h, i: s.i })); }
+          }, 900);
+        }
+      }
+      s.shake = Math.max(0, s.shake - dt * 3); s.boost = Math.max(0, s.boost - dt * 1.4); s.crash = Math.max(0, s.crash - dt * 1.2); s.msgT = Math.max(0, s.msgT - dt);
+      ctx.save();
+      if (s.shake > 0) ctx.translate((Math.random() - 0.5) * 18 * s.shake, (Math.random() - 0.5) * 18 * s.shake);
+      // background
+      const bg = imgs[`bg-${theme}`];
+      if (bg && bg.naturalWidth) { const sc = Math.max(W / bg.naturalWidth, (H * 0.5) / bg.naturalHeight); const bw = bg.naturalWidth * sc, bh = bg.naturalHeight * sc; ctx.drawImage(bg, (W - bw) / 2, HY - bh + 40, bw, bh); }
+      // ground: stretch the bottom row of the background art so the road is the same colour as the picture
+      if (bg && bg.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip(); ctx.filter = 'blur(14px)'; ctx.drawImage(bg, 0, bg.naturalHeight - 3, bg.naturalWidth, 3, -30, HY + 20, W + 60, H - HY + 40); ctx.restore(); }
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      for (let i = 0; i < 12; i++) { const z = ((i / 12) + (s.dist * 0.7) % (1 / 12)) % 1; const a = road(z), b = road(Math.min(1, z + 0.03)); for (const k of [-1 / 3, 1 / 3]) { ctx.lineWidth = 3 + a.t * 9; ctx.beginPath(); ctx.moveTo(W / 2 + a.half * k, a.y); ctx.lineTo(W / 2 + b.half * k, b.y); ctx.stroke(); } }
+      // gate
+      if (!s.done) {
+        const z = Math.max(0, Math.min(1, 1 - s.gate)); const r = road(z); const lw = Math.min(r.half * 2 / 3, W * 0.33);
+        const bd = imgs['board'], bm = imgs['beam'], pl = imgs['pillar'];
+        const ph = lw * 0.95, py = r.y, beamY = py - ph, span = lw * 1.62, pw = ph * 0.27;
+        const picked = s.hit ? Math.round(s.tx) : -1;
+        ctx.globalAlpha = 1;
+        if (pl && pl.naturalWidth) for (const sx of [-1, 1]) ctx.drawImage(pl, W / 2 + sx * span - pw / 2, beamY, pw, ph);
+        if (bm && bm.naturalWidth) ctx.drawImage(bm, W / 2 - span - pw / 2, beamY - lw * 0.07, span * 2 + pw, lw * 0.14);
+        for (let l = 0; l < 3; l++) {
+          const x = W / 2 + (l - 1) * lw; const bw = lw * 0.94, bh = lw * 0.52, by = beamY + lw * 0.03;
+          ctx.globalAlpha = s.hit && picked !== l ? 0.6 : 1;
+          if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
+          const opt = q.opts[l]; let fs = Math.max(13, Math.min(40, r.t * 54 + 12)); let lines = wrap(opt.label, bw * 0.78, fs);
+          while (fs > 11 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
+          ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const lh = fs * 1.1; const col = picked === l ? (opt.ok ? '#b6ffb0' : '#ffb0b0') : '#ffffff';
+          lines.slice(0, 3).forEach((ln, k) => { ctx.fillStyle = col; ctx.fillText(ln, x, by + bh * 0.52 + (k - (Math.min(lines.length, 3) - 1) / 2) * lh); });
+          ctx.globalAlpha = 1;
+        }
+      } else { const f = imgs['finish']; if (f && f.naturalWidth) ctx.drawImage(f, W / 2 - 260, HY + 60, 520, 460); }
+      // car
+      const cx = W / 2 + (s.lane - 1) * (W * 0.3); const cw = 230; const ci = imgs[`car-${car}`];
+      const cy = H * 0.9;
+      if (s.boost > 0) { const t = imgs['turbo']; if (t && t.naturalWidth) { ctx.globalAlpha = Math.min(1, s.boost * 1.5); ctx.save(); ctx.translate(cx, cy + 20); ctx.scale(1, -1); ctx.drawImage(t, -cw * 0.55, 0, cw * 1.1, cw * 1.1); ctx.restore(); ctx.globalAlpha = 1; } }
+      if (ci && ci.naturalWidth) ctx.drawImage(ci, cx - cw / 2, cy - cw * 0.98, cw, cw * 0.98 * (ci.naturalHeight / ci.naturalWidth) / 0.98);
+      if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = 260 + (1 - s.crash) * 60; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
+      // question board
+      const lines = wrap(q.clue, W * 0.8, 38); ctx.fillStyle = 'rgba(40,24,10,0.82)'; const bh = 40 + lines.length * 46; ctx.beginPath(); ctx.roundRect(W * 0.04, 14, W * 0.92, Math.min(bh, 200), 24); ctx.fill();
+      ctx.strokeStyle = '#e0a458'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.font = '800 38px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+      lines.slice(0, 4).forEach((ln, k) => ctx.fillText(ln, W / 2, 14 + 20 + 26 + k * 46));
+      if (s.msgT > 0) { ctx.globalAlpha = Math.min(1, s.msgT * 2); ctx.font = '900 58px system-ui, sans-serif'; const m = ctx.measureText('x'); void m; const ok = hudRef.current.ok; outlined(hudRef.current.msg, W / 2, H * 0.5, ok ? '#ffe45c' : '#ff8d8d', '#3b2410', 10); ctx.globalAlpha = 1; }
+      ctx.restore();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); cv.removeEventListener('pointerdown', down); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const hudRef = useRef(hud); hudRef.current = hud;
+
+  return (
+    <div className="card-surface p-3">
+      <div className="mb-2 flex items-center justify-between text-sm font-semibold text-primary">
+        <span>{tr('Question {i} / {n}', { i: Math.min(hud.i + 1, questions.length), n: questions.length })}</span>
+        <span>⭐ {hud.score}</span>
+      </div>
+      <canvas ref={ref} className="mx-auto block w-full max-w-md touch-none select-none rounded-xl" style={{ aspectRatio: '3 / 4' }} />
+      <p className="mt-2 text-center text-xs text-muted-foreground">{tr('Tap a lane or use the arrow keys')}</p>
+    </div>
+  );
+}
