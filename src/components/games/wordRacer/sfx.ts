@@ -79,6 +79,7 @@ export function finish(ac: Ac, out: AudioNode, t = 0) {
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let skidBuf: AudioBuffer | null = null;
+let skidG: GainNode | null = null;
 let eng: { o1: OscillatorNode; o2: OscillatorNode; lp: BiquadFilterNode; g: GainNode } | null = null;
 let muted = false;
 try { muted = localStorage.getItem('wr-mute') === '1'; } catch { /* ignore */ }
@@ -111,7 +112,9 @@ export const sfx = {
   play(name: 'turbo' | 'crash' | 'whoosh' | 'start' | 'finish' | 'squeal') {
     if (!ctx || !master || muted) return;
     if (name === 'squeal' && skidBuf) {
-      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = skidBuf; g.gain.value = 0.75;
+      // one skid at a time: a new lane change cuts the previous one short instead of piling up
+      if (skidG) { try { skidG.gain.cancelScheduledValues(ctx.currentTime); skidG.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch { /* ignore */ } }
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = skidBuf; g.gain.value = 0.75; skidG = g;
       src.connect(g); g.connect(master); src.start(ctx.currentTime + 0.01); return;
     }
     const f = { turbo, crash, whoosh, start, finish, squeal }[name]; f(ctx, master, ctx.currentTime + 0.01);
