@@ -40,11 +40,60 @@ function buildQuestions(items: ContentItem[]): Q[] {
   });
 }
 
+
+function useFullscreen() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [native, setNative] = useState(false);
+  const [pseudo, setPseudo] = useState(false);
+  useEffect(() => {
+    const on = () => setNative(!!(document.fullscreenElement || (document as any).webkitFullscreenElement));
+    document.addEventListener('fullscreenchange', on); document.addEventListener('webkitfullscreenchange', on);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setPseudo(false); };
+    window.addEventListener('keydown', key);
+    return () => { document.removeEventListener('fullscreenchange', on); document.removeEventListener('webkitfullscreenchange', on); window.removeEventListener('keydown', key); };
+  }, []);
+  const enter = async () => {
+    const el = boxRef.current as any;
+    try {
+      if (el?.requestFullscreen) { await el.requestFullscreen({ navigationUI: 'hide' }); try { await (screen.orientation as any)?.lock?.('portrait'); } catch { /* optional */ } return; }
+      if (el?.webkitRequestFullscreen) { el.webkitRequestFullscreen(); return; }
+    } catch { /* fall through to the in-page full screen */ }
+    setPseudo(true); // iOS Safari and others: fill the whole page instead
+  };
+  const exit = async () => {
+    setPseudo(false);
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else if ((document as any).webkitFullscreenElement) (document as any).webkitExitFullscreen(); } catch { /* ignore */ }
+  };
+  const isFs = native || pseudo;
+  return { boxRef, isFs, enter, exit };
+}
+
+type FsApi = ReturnType<typeof useFullscreen>;
+function FsShell({ fs, children }: { fs: FsApi; children: React.ReactNode }) {
+  const [dismissed, setDismissed] = useState(false);
+  return (
+    <div ref={fs.boxRef} style={fs.isFs ? { position: 'fixed', inset: 0, zIndex: 99999, overflow: 'auto', background: '#f7f3ee', padding: 'max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
+      {fs.isFs && (
+        <button type="button" onClick={fs.exit} aria-label="Exit full screen" style={{ position: 'fixed', top: 'max(10px, env(safe-area-inset-top))', right: 10, zIndex: 100000, border: 0, borderRadius: 999, padding: '8px 14px', background: 'rgba(40,24,10,0.85)', color: '#fff', fontWeight: 700, fontSize: 14 }}>✕ {tr('Exit full screen')}</button>
+      )}
+      {!fs.isFs && !dismissed && (
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, padding: '10px 12px', borderRadius: 14, background: '#fff4d6', border: '1px solid #e0a458', color: '#3b2410', fontSize: 14, fontWeight: 600 }}>
+          <span style={{ flex: 1 }}>📱 {tr('Play Word Racer full screen for the best view!')}</span>
+          <button type="button" onClick={fs.enter} style={{ border: 0, borderRadius: 10, padding: '8px 12px', background: '#2f6bff', color: '#fff', fontWeight: 800, whiteSpace: 'nowrap' }}>{tr('Full screen')}</button>
+          <button type="button" onClick={() => setDismissed(true)} aria-label={tr('Not now')} style={{ border: 0, background: 'transparent', fontSize: 18, lineHeight: 1, padding: 4, color: '#3b2410' }}>✕</button>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
 function loadImg(name: string): Promise<HTMLImageElement> {
   return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = `${BASE}${FILE_NO[name]}-${name}.webp`; });
 }
 
 export function WordRacerGame({ items, onFinish }: GameProps) {
+  const fs = useFullscreen();
   const [phase, setPhase] = useState<'menu' | 'play'>('menu');
   const [theme, setTheme] = useState<ThemeId>('forest');
   const [car, setCar] = useState<CarId>('blue');
@@ -59,6 +108,7 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
 
   if (phase === 'menu') {
     return (
+      <FsShell fs={fs}>
       <div className="card-surface p-6 text-center">
         <div className="text-5xl">🏎️</div>
         <h2 className="mt-2 font-display text-2xl font-bold text-primary">{tr('Word Racer')}</h2>
@@ -83,12 +133,13 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
           {ready ? tr('Start race') : tr('Loading game...')}
         </button>
       </div>
+      </FsShell>
     );
   }
-  return <Race questions={questions} theme={theme} car={car} imgs={imgs.current} onFinish={onFinish} />;
+  return <FsShell fs={fs}><Race fs={fs} questions={questions} theme={theme} car={car} imgs={imgs.current} onFinish={onFinish} /></FsShell>;
 }
 
-function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme: ThemeId; car: CarId; imgs: Record<string, HTMLImageElement>; onFinish: GameProps['onFinish'] }) {
+function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questions: Q[]; theme: ThemeId; car: CarId; imgs: Record<string, HTMLImageElement>; onFinish: GameProps['onFinish'] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hud, setHud] = useState({ i: 0, score: 0, msg: '' as string, ok: true });
   const g = useRef({ lane: 1, tx: 1, gate: 1, speed: 0.3, dist: 0, i: 0, score: 0, hit: false, shake: 0, boost: 0, crash: 0, past: 0, msgT: 0, done: false, finishT: 0 });
@@ -218,8 +269,9 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       <div className="mb-2 flex items-center justify-between text-sm font-semibold text-primary">
         <span>{tr('Question {i} / {n}', { i: Math.min(hud.i + 1, questions.length), n: questions.length })}</span>
         <span>⭐ {hud.score}</span>
+        {!fs.isFs && <button type="button" onClick={fs.enter} aria-label={tr('Full screen')} style={{ border: 0, background: 'transparent', fontSize: 18, lineHeight: 1 }}>⛶</button>}
       </div>
-      <canvas ref={ref} className="mx-auto block w-full max-w-md touch-none select-none rounded-xl" style={{ aspectRatio: '3 / 4' }} />
+      <canvas ref={ref} className="mx-auto block w-full max-w-md touch-none select-none rounded-xl" style={fs.isFs ? { aspectRatio: '3 / 4', width: 'min(100%, calc((100dvh - 120px) * 0.75))', maxWidth: 'none' } : { aspectRatio: '3 / 4' }} />
       <p className="mt-2 text-center text-xs text-muted-foreground">{tr('Tap a lane or use the arrow keys')}</p>
     </div>
   );
