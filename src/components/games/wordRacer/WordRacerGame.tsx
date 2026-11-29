@@ -170,7 +170,7 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
         const foot0 = HY + 24;
         const footY = foot0 + (H * 0.93 + 10 - foot0) * zp;
         gzp = zp;
-        const beamY = footY - ph, span = lw * 1.62, top = beamY - 46 * k; gtop = top;
+        const beamY = footY - ph, span = W * (0.43 + 0.1 * Math.min(1, zp)) * (zp > 1 ? 1 + (zp - 1) * 0.9 : 1), lw2 = span * 0.64, lwb = lw * 1.25, top = beamY - 46 * k; gtop = top;
         const bd = imgs['board'], picked = s.hit ? Math.round(s.tx) : -1;
         ctx.save(); ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0));
         {
@@ -179,13 +179,13 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
           tube(20, '#3d4650'); tube(14, '#8d98a4'); tube(5, '#cfd6dd');
           const ty = beamY - 12 * k; ctx.fillStyle = '#6f7a86'; ctx.fillRect(xl, ty - 7 * k, xr - xl, 5 * k); ctx.fillRect(xl, ty + 8 * k, xr - xl, 5 * k);
           ctx.strokeStyle = '#4a535d'; ctx.lineWidth = 3 * k; ctx.beginPath(); for (let x = xl; x < xr - 14 * k; x += 28 * k) { ctx.moveTo(x, ty + 10 * k); ctx.lineTo(x + 14 * k, ty - 5 * k); ctx.lineTo(x + 28 * k, ty + 10 * k); } ctx.stroke();
-          ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5 * k; for (const hx of [-lw, 0, lw]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7 * k); ctx.stroke(); }
+          ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5 * k; for (const hx of [-lw2, 0, lw2]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7 * k); ctx.stroke(); }
         }
         for (let l = 0; l < 3; l++) {
-          const x = W / 2 + (l - 1) * lw; const bw = lw * 0.97, bh = lw * 0.52, by = beamY + lw * 0.03;
+          const x = W / 2 + (l - 1) * lw2; const bw = lw2 * 0.97, bh = Math.min(lw2 * 0.6, lwb * 0.62), by = beamY + lw * 0.03;
           ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)) * (s.hit && picked !== l ? 0.6 : 1);
           if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
-          const opt = q.opts[l]; let fs = Math.max(14, Math.min(44, lw * 0.2)); let lines = wrap(opt.label, bw * 0.78, fs);
+          const opt = q.opts[l]; let fs = Math.max(14, Math.min(44, bh * 0.42)); let lines = wrap(opt.label, bw * 0.78, fs);
           while (fs > 11 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
           ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const lh = fs * 1.1; const col = picked === l ? (opt.ok ? '#b6ffb0' : '#ffb0b0') : '#ffffff';
