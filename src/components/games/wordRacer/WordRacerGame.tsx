@@ -161,15 +161,16 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = (260 + (1 - s.crash) * 60) * 1.3; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
       // sign gantry: starts high under the banner (readable), comes toward the player, grows, passes over the car, leaves the bottom
       const bl = wrap(q.clue, W * 0.8, 38); const bbot = 14 + Math.min(40 + bl.length * 46, 200);
-      let gk = 0.75, gfoot0 = 0, gfoot = 0;
+      let gtop = 0, gzp = 0;
       if (!s.done) {
         const z = s.hit ? 1 + s.past * 0.55 : Math.min(1, (1 - s.gate) / 0.95);
-        const k = z <= 1 ? 0.75 + 0.25 * z : 1 + (z - 1) * 1.2;
-        const lw = W * 0.3 * k, ph = lw * 0.82;
-        const foot0 = bbot + 70 + W * 0.3 * 0.75 * 0.82;
-        const footY = foot0 + (H * 0.93 + 10 - foot0) * z;
-        gk = k; gfoot0 = foot0; gfoot = footY;
-        const beamY = footY - ph, span = lw * 1.55, top = beamY - 46 * k;
+        const K0 = 0.38; const zp = z <= 1 ? Math.pow(z, 1.8) : 1 + (z - 1) * 2.2;
+        const k = zp <= 1 ? K0 + (1 - K0) * zp : 1 + (zp - 1) * 0.9;
+        const lw = W * 0.32 * k, ph = lw * 0.82;
+        const foot0 = HY + 24;
+        const footY = foot0 + (H * 0.93 + 10 - foot0) * zp;
+        gzp = zp;
+        const beamY = footY - ph, span = lw * 1.62, top = beamY - 46 * k; gtop = top;
         const bd = imgs['board'], picked = s.hit ? Math.round(s.tx) : -1;
         ctx.save(); ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0));
         {
@@ -181,7 +182,7 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
           ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5 * k; for (const hx of [-lw, 0, lw]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7 * k); ctx.stroke(); }
         }
         for (let l = 0; l < 3; l++) {
-          const x = W / 2 + (l - 1) * lw; const bw = lw * 0.94, bh = lw * 0.52, by = beamY + lw * 0.03;
+          const x = W / 2 + (l - 1) * lw; const bw = lw * 0.97, bh = lw * 0.52, by = beamY + lw * 0.03;
           ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)) * (s.hit && picked !== l ? 0.6 : 1);
           if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
           const opt = q.opts[l]; let fs = Math.max(14, Math.min(44, lw * 0.2)); let lines = wrap(opt.label, bw * 0.78, fs);
@@ -194,8 +195,9 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       }
       // question board
       // the question banner travels with the gantry as one unit
-      const bdy = s.done ? 0 : gfoot - gfoot0; const bkk = gk <= 1 ? 0.85 + 0.6 * (gk - 0.75) : 1 + (gk - 1) * 0.6; const bcy = (14 + bbot) / 2;
-      ctx.save(); ctx.globalAlpha = s.done ? 1 : Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)); ctx.translate(W / 2, bcy + bdy); ctx.scale(bkk, bkk); ctx.translate(-W / 2, -bcy);
+      const bkk = s.done ? 1 : Math.min(1.25, gzp <= 1 ? 0.62 + 0.38 * gzp : 1 + (gzp - 1) * 0.5); const bcy = (14 + bbot) / 2;
+      const bcyNew = s.done ? bcy : gtop - 14 * bkk - (bbot - 14) * bkk / 2;
+      ctx.save(); ctx.globalAlpha = s.done ? 1 : Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)); ctx.translate(W / 2, bcyNew); ctx.scale(bkk, bkk); ctx.translate(-W / 2, -bcy);
       const lines = wrap(q.clue, W * 0.8, 38); ctx.fillStyle = 'rgba(40,24,10,0.82)'; const bh = 40 + lines.length * 46; ctx.beginPath(); ctx.roundRect(W * 0.04, 14, W * 0.92, Math.min(bh, 200), 24); ctx.fill();
       ctx.strokeStyle = '#e0a458'; ctx.lineWidth = 5; ctx.stroke();
       ctx.font = '800 38px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
