@@ -8,15 +8,25 @@ const THEMES = [
   { id: 'forest', label: 'Bamboo Forest', icon: '🎋' },
   { id: 'city', label: 'Toy City', icon: '🏙️' },
   { id: 'space', label: 'Space', icon: '🪐' },
+  { id: 'egypt', label: 'Egypt Pyramids', icon: '🏺' },
+  { id: 'saudi', label: 'Saudi Desert', icon: '🐪' },
+  { id: 'candy', label: 'Candy Land', icon: '🍭' },
+  { id: 'snow', label: 'Snowy Alps', icon: '🏔️' },
+  { id: 'beach', label: 'Red Sea Coast', icon: '🏖️' },
 ] as const;
 const CARS = [
-  { id: 'blue', color: '#2f6bff' },
-  { id: 'red', color: '#ff4d4d' },
-  { id: 'green', color: '#22b573' },
+  { id: 'blue', scale: 1 },
+  { id: 'red', scale: 1 },
+  { id: 'green', scale: 1 },
+  { id: 'coupe', scale: 1.15 },
+  { id: 'tuktuk', scale: 0.95 },
+  { id: 'bus', scale: 1.05 },
+  { id: 'truck', scale: 1.15 },
 ] as const;
 const MAX_Q = 10;
+const FLAT_GROUND: string[] = ['saudi', 'candy']; // tracks whose bottom edge is busy: use one flat road colour
 // Files in public/word-racer carry a numeric prefix (added by the GitHub uploader).
-const FILE_NO: Record<string, number> = { 'bg-city': 1, 'bg-forest': 2, 'bg-space': 3, 'car-blue': 4, 'car-red': 5, 'car-green': 6, 'turbo': 7, 'crash': 8, 'finish': 9, 'board': 10, 'beam': 11, 'pillar': 12 };
+const FILE_NO: Record<string, number> = { 'bg-city': 1, 'bg-forest': 2, 'bg-space': 3, 'car-blue': 4, 'car-red': 5, 'car-green': 6, 'turbo': 7, 'crash': 8, 'finish': 9, 'board': 10, 'beam': 11, 'pillar': 12, 'bg-egypt': 1, 'bg-saudi': 2, 'bg-candy': 3, 'bg-snow': 4, 'bg-beach': 5, 'car-coupe': 6, 'car-tuktuk': 7, 'car-bus': 8, 'car-truck': 9 };
 
 type ThemeId = (typeof THEMES)[number]['id'];
 type CarId = (typeof CARS)[number]['id'];
@@ -102,7 +112,7 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
   const questions = useMemo(() => buildQuestions(items), [items]);
 
   useEffect(() => {
-    const names = ['bg-forest', 'bg-city', 'bg-space', 'car-blue', 'car-red', 'car-green', 'board', 'beam', 'pillar', 'turbo', 'crash', 'finish'];
+    const names = ['bg-forest', 'bg-city', 'bg-space', 'bg-egypt', 'bg-saudi', 'bg-candy', 'bg-snow', 'bg-beach', 'car-blue', 'car-red', 'car-green', 'car-coupe', 'car-tuktuk', 'car-bus', 'car-truck', 'board', 'beam', 'pillar', 'turbo', 'crash', 'finish'];
     Promise.all(names.map(loadImg)).then((arr) => { names.forEach((n, i) => (imgs.current[n] = arr[i])); setReady(true); });
   }, []);
 
@@ -114,7 +124,7 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
         <h2 className="mt-2 font-display text-2xl font-bold text-primary">{tr('Word Racer')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{tr('Steer into the lane with the right answer. Right = turbo! Wrong = crash!')}</p>
         <p className="mt-5 text-sm font-semibold text-primary">{tr('Choose your track')}</p>
-        <div className="mt-2 flex justify-center gap-2">
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
           {THEMES.map((t) => (
             <button key={t.id} onClick={() => setTheme(t.id)} className={`rounded-xl border px-3 py-2 text-sm font-semibold ${theme === t.id ? 'border-secondary bg-secondary/15 text-primary' : 'border-border text-muted-foreground'}`}>
               <span className="mr-1">{t.icon}</span>{tr(t.label)}
@@ -122,10 +132,10 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
           ))}
         </div>
         <p className="mt-4 text-sm font-semibold text-primary">{tr('Choose your car')}</p>
-        <div className="mt-2 flex justify-center gap-3">
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
           {CARS.map((c) => (
             <button key={c.id} onClick={() => setCar(c.id)} className={`rounded-xl border p-2 ${car === c.id ? 'border-secondary bg-secondary/15' : 'border-border'}`} aria-label={c.id}>
-              <img src={`${BASE}${FILE_NO[`car-${c.id}`]}-car-${c.id}.webp`} alt="" className="h-14 w-auto" />
+              <img src={`${BASE}${FILE_NO[`car-${c.id}`]}-car-${c.id}.webp`} alt="" className="h-12 w-auto max-w-[72px] object-contain" />
             </button>
           ))}
         </div>
@@ -148,6 +158,7 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
   useEffect(() => {
     const cv = ref.current!; const ctx = cv.getContext('2d')!;
     const W = 720, H = 960; cv.width = W; cv.height = H;
+    let flat: string | null = null;
     const s = g.current; let raf = 0; let last = performance.now();
     const HY = H * 0.36; // top of the ground band
     void 0;
@@ -187,6 +198,10 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
       const bg = imgs[`bg-${theme}`];
       if (bg && bg.naturalWidth) { const sc = Math.max(W / bg.naturalWidth, (H * 0.5) / bg.naturalHeight); const bw = bg.naturalWidth * sc, bh = bg.naturalHeight * sc; const zoom = 1 + 0.015 * Math.sin(s.dist * 6) + s.boost * 0.04; ctx.drawImage(bg, (W - bw * zoom) / 2 - (s.lane - 1) * 22, HY - bh * zoom + 40, bw * zoom, bh * zoom); }
       // ground: stretch the bottom row of the background art so the road is the same colour as the picture
+      if (bg && bg.naturalWidth && FLAT_GROUND.includes(theme)) {
+        if (!flat) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; const g2 = c.getContext('2d')!; g2.drawImage(bg, bg.naturalWidth * 0.3, bg.naturalHeight * 0.76, bg.naturalWidth * 0.4, 12, 0, 0, 1, 1); const d = g2.getImageData(0, 0, 1, 1).data; flat = `rgb(${d[0]},${d[1]},${d[2]})`; }
+        ctx.fillStyle = flat; ctx.fillRect(0, HY + 39, W, H);
+      } else
       if (bg && bg.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip(); ctx.filter = 'blur(14px)'; ctx.drawImage(bg, 0, bg.naturalHeight - 3, bg.naturalWidth, 3, -30, HY + 20, W + 60, H - HY + 40); ctx.restore(); }
       // scrolling road bands: the ground visibly streams toward the player
       ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip();
@@ -200,7 +215,7 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
       for (let i = 0; i < 16; i++) { const z = (((i * 0.137) % 1) + s.dist * 1.6) % 1; const r = road(z); const rx = ((i * 0.618) % 1) * 2 - 1; const x = W / 2 + rx * r.half * 1.15; ctx.lineWidth = 1 + r.t * 4; ctx.globalAlpha = 0.15 + r.t * 0.35; ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x + rx * r.t * 10, r.y + 10 + r.t * 70 * Math.min(1.6, s.speed + 0.4)); ctx.stroke(); }
       ctx.restore();
       // the car stays fixed (only lane changes); the road scrolls under it
-      const cw = 200;
+      const cw = 200 * (CARS.find((c) => c.id === car)?.scale ?? 1);
       const cx = W / 2 + (s.lane - 1) * (W * 0.3);
       const cy = H * 0.93 + Math.sin(now / 95) * 3;
       const ci = imgs[`car-${car}`];
