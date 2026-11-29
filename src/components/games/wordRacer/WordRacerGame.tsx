@@ -91,7 +91,7 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
 function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme: ThemeId; car: CarId; imgs: Record<string, HTMLImageElement>; onFinish: GameProps['onFinish'] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hud, setHud] = useState({ i: 0, score: 0, msg: '' as string, ok: true });
-  const g = useRef({ lane: 1, tx: 1, gate: 1, speed: 0.3, dist: 0, i: 0, score: 0, hit: false, shake: 0, boost: 0, crash: 0, msgT: 0, done: false, finishT: 0 });
+  const g = useRef({ lane: 1, tx: 1, gate: 1, speed: 0.3, dist: 0, i: 0, score: 0, hit: false, shake: 0, boost: 0, crash: 0, past: 0, msgT: 0, done: false, finishT: 0 });
   const finishRef = useRef(onFinish); finishRef.current = onFinish;
 
   useEffect(() => {
@@ -112,6 +112,7 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const q = questions[Math.min(s.i, questions.length - 1)];
+      if (s.hit) s.past = Math.min(1, s.past + dt / 0.9);
       if (!s.done) {
         s.lane += (s.tx - s.lane) * Math.min(1, dt * 10);
         s.speed += ((0.3 + s.i * 0.015) - s.speed) * dt * 0.8;
@@ -124,7 +125,7 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
           setTimeout(() => {
             s.i++;
             if (s.i >= questions.length) { s.done = true; s.finishT = 1; setTimeout(() => finishRef.current(Math.round((s.score / questions.length) * 100)), 1100); }
-            else { s.gate = 1; s.hit = false; setHud((h) => ({ ...h, i: s.i })); }
+            else { s.gate = 1; s.hit = false; s.past = 0; setHud((h) => ({ ...h, i: s.i })); }
           }, 900);
         }
       }
@@ -133,44 +134,69 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       if (s.shake > 0) ctx.translate((Math.random() - 0.5) * 18 * s.shake, (Math.random() - 0.5) * 18 * s.shake);
       // background
       const bg = imgs[`bg-${theme}`];
-      if (bg && bg.naturalWidth) { const sc = Math.max(W / bg.naturalWidth, (H * 0.5) / bg.naturalHeight); const bw = bg.naturalWidth * sc, bh = bg.naturalHeight * sc; ctx.drawImage(bg, (W - bw) / 2, HY - bh + 40, bw, bh); }
+      if (bg && bg.naturalWidth) { const sc = Math.max(W / bg.naturalWidth, (H * 0.5) / bg.naturalHeight); const bw = bg.naturalWidth * sc, bh = bg.naturalHeight * sc; const zoom = 1 + 0.015 * Math.sin(s.dist * 6) + s.boost * 0.04; ctx.drawImage(bg, (W - bw * zoom) / 2 - (s.lane - 1) * 22, HY - bh * zoom + 40, bw * zoom, bh * zoom); }
       // ground: stretch the bottom row of the background art so the road is the same colour as the picture
       if (bg && bg.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip(); ctx.filter = 'blur(14px)'; ctx.drawImage(bg, 0, bg.naturalHeight - 3, bg.naturalWidth, 3, -30, HY + 20, W + 60, H - HY + 40); ctx.restore(); }
+      // scrolling road bands: the ground visibly streams toward the player
+      ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip();
+      for (let i = 0; i < 14; i++) { const z0 = ((i / 14) + (s.dist * 0.9) % (1 / 7)) % 1; const z1 = Math.min(1, z0 + 0.035); if (i % 2) continue; ctx.fillStyle = 'rgba(60,30,10,0.10)'; ctx.fillRect(0, road(z0).y, W, road(z1).y - road(z0).y); }
+      ctx.restore();
       ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       for (let i = 0; i < 12; i++) { const z = ((i / 12) + (s.dist * 0.7) % (1 / 12)) % 1; const a = road(z), b = road(Math.min(1, z + 0.03)); for (const k of [-1 / 3, 1 / 3]) { ctx.lineWidth = 3 + a.t * 9; ctx.beginPath(); ctx.moveTo(W / 2 + a.half * k, a.y); ctx.lineTo(W / 2 + b.half * k, b.y); ctx.stroke(); } }
-      // gate
+      if (s.done) { const f = imgs['finish']; if (f && f.naturalWidth) ctx.drawImage(f, W / 2 - 260, HY + 60, 520, 460); }
+      // speed lines (road-speed feel)
+      ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineCap = 'round';
+      for (let i = 0; i < 16; i++) { const z = (((i * 0.137) % 1) + s.dist * 1.6) % 1; const r = road(z); const rx = ((i * 0.618) % 1) * 2 - 1; const x = W / 2 + rx * r.half * 1.15; ctx.lineWidth = 1 + r.t * 4; ctx.globalAlpha = 0.15 + r.t * 0.35; ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x + rx * r.t * 10, r.y + 10 + r.t * 70 * Math.min(1.6, s.speed + 0.4)); ctx.stroke(); }
+      ctx.restore();
+      // geometry: the sign gantry is fixed high, right under the question banner
+      const bl = wrap(q.clue, W * 0.8, 38); const bbot = 14 + Math.min(40 + bl.length * 46, 200);
+      const lw = W * 0.3, ph = lw * 0.9, beamY = bbot + 34, pillarB = beamY + ph;
+      // car: drives forward toward the gantry, shrinking, and passes under it
+      const u0 = Math.max(0, Math.min(1, (1 - s.gate) / 0.95));
+      const passed = s.hit && q.opts[Math.round(s.tx)].ok;
+      const uu = u0 + (passed ? s.past * 0.7 : 0);
+      const e = (x: number) => 1 - Math.pow(1 - Math.min(1, x), 1.6);
+      const csc = Math.max(0.3, 1 - 0.55 * uu);
+      const cw = 200 * csc;
+      const cx = W / 2 + (s.lane - 1) * lw;
+      const cy = H * 0.93 + (pillarB + 12 - H * 0.93) * e(uu) - (uu > 1 ? (uu - 1) * 250 : 0) + Math.sin(now / 95) * 3 * csc;
+      const carAlpha = Math.min(1, u0 * 12 + (s.hit || s.i > 0 ? 0 : 1)) * (uu > 1.3 ? Math.max(0, 1 - (uu - 1.3) / 0.35) : 1);
+      const ci = imgs[`car-${car}`];
+      if (!s.done || true) {
+        ctx.save(); ctx.globalAlpha = carAlpha; ctx.translate(cx, cy);
+        ctx.rotate((s.tx - s.lane) * 0.16 + Math.sin(now / 240) * 0.014);
+        if (s.boost > 0) { const t = imgs['turbo']; if (t && t.naturalWidth) { ctx.globalAlpha = carAlpha * Math.min(1, s.boost * 1.5); ctx.save(); ctx.translate(0, 20 * csc); ctx.scale(1, -1); ctx.drawImage(t, -cw * 0.55, 0, cw * 1.1, cw * 1.1 * (0.85 + 0.15 * Math.sin(now / 40))); ctx.restore(); ctx.globalAlpha = carAlpha; } }
+        if (ci && ci.naturalWidth) ctx.drawImage(ci, -cw / 2, -cw * ((ci.naturalHeight / ci.naturalWidth)), cw, cw * (ci.naturalHeight / ci.naturalWidth));
+        ctx.restore();
+      }
+      if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = (260 + (1 - s.crash) * 60) * csc * 1.3; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
+      // gantry in front of the car, never hidden
       if (!s.done) {
-        const z = Math.max(0, Math.min(1, 1 - s.gate)); const r = road(z); const lw = Math.min(r.half * 2 / 3, W * 0.33);
         const bd = imgs['board'], bm = imgs['beam'], pl = imgs['pillar'];
-        const ph = lw * 0.95, py = r.y, beamY = py - ph, span = lw * 1.62, pw = ph * 0.27;
-        const picked = s.hit ? Math.round(s.tx) : -1;
-        ctx.globalAlpha = 1;
+        const off = -(1 - Math.min(1, (1 - s.gate) * 20)) * (ph + lw);
+        const span = lw * 1.55, pw = ph * 0.27, picked = s.hit ? Math.round(s.tx) : -1;
+        ctx.save(); ctx.translate(0, off); ctx.globalAlpha = 1;
         if (pl && pl.naturalWidth) for (const sx of [-1, 1]) ctx.drawImage(pl, W / 2 + sx * span - pw / 2, beamY, pw, ph);
         if (bm && bm.naturalWidth) ctx.drawImage(bm, W / 2 - span - pw / 2, beamY - lw * 0.07, span * 2 + pw, lw * 0.14);
         for (let l = 0; l < 3; l++) {
           const x = W / 2 + (l - 1) * lw; const bw = lw * 0.94, bh = lw * 0.52, by = beamY + lw * 0.03;
           ctx.globalAlpha = s.hit && picked !== l ? 0.6 : 1;
           if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
-          const opt = q.opts[l]; let fs = Math.max(13, Math.min(40, r.t * 54 + 12)); let lines = wrap(opt.label, bw * 0.78, fs);
-          while (fs > 11 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
+          const opt = q.opts[l]; let fs = 40; let lines = wrap(opt.label, bw * 0.78, fs);
+          while (fs > 14 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
           ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const lh = fs * 1.1; const col = picked === l ? (opt.ok ? '#b6ffb0' : '#ffb0b0') : '#ffffff';
           lines.slice(0, 3).forEach((ln, k) => { ctx.fillStyle = col; ctx.fillText(ln, x, by + bh * 0.52 + (k - (Math.min(lines.length, 3) - 1) / 2) * lh); });
           ctx.globalAlpha = 1;
         }
-      } else { const f = imgs['finish']; if (f && f.naturalWidth) ctx.drawImage(f, W / 2 - 260, HY + 60, 520, 460); }
-      // car
-      const cx = W / 2 + (s.lane - 1) * (W * 0.3); const cw = 230; const ci = imgs[`car-${car}`];
-      const cy = H * 0.9;
-      if (s.boost > 0) { const t = imgs['turbo']; if (t && t.naturalWidth) { ctx.globalAlpha = Math.min(1, s.boost * 1.5); ctx.save(); ctx.translate(cx, cy + 20); ctx.scale(1, -1); ctx.drawImage(t, -cw * 0.55, 0, cw * 1.1, cw * 1.1); ctx.restore(); ctx.globalAlpha = 1; } }
-      if (ci && ci.naturalWidth) ctx.drawImage(ci, cx - cw / 2, cy - cw * 0.98, cw, cw * 0.98 * (ci.naturalHeight / ci.naturalWidth) / 0.98);
-      if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = 260 + (1 - s.crash) * 60; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
+        ctx.restore();
+      }
       // question board
       const lines = wrap(q.clue, W * 0.8, 38); ctx.fillStyle = 'rgba(40,24,10,0.82)'; const bh = 40 + lines.length * 46; ctx.beginPath(); ctx.roundRect(W * 0.04, 14, W * 0.92, Math.min(bh, 200), 24); ctx.fill();
       ctx.strokeStyle = '#e0a458'; ctx.lineWidth = 5; ctx.stroke();
       ctx.font = '800 38px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
       lines.slice(0, 4).forEach((ln, k) => ctx.fillText(ln, W / 2, 14 + 20 + 26 + k * 46));
-      if (s.msgT > 0) { ctx.globalAlpha = Math.min(1, s.msgT * 2); ctx.font = '900 58px system-ui, sans-serif'; const m = ctx.measureText('x'); void m; const ok = hudRef.current.ok; outlined(hudRef.current.msg, W / 2, H * 0.5, ok ? '#ffe45c' : '#ff8d8d', '#3b2410', 10); ctx.globalAlpha = 1; }
+      if (s.msgT > 0) { ctx.globalAlpha = Math.min(1, s.msgT * 2); ctx.font = '900 58px system-ui, sans-serif'; const m = ctx.measureText('x'); void m; const ok = hudRef.current.ok; let mf = 58; while (mf > 24 && ctx.measureText(hudRef.current.msg).width > W * 0.9) { mf -= 4; ctx.font = `900 ${mf}px system-ui, sans-serif`; } outlined(hudRef.current.msg, W / 2, H * 0.5, ok ? '#ffe45c' : '#ff8d8d', '#3b2410', 10); ctx.globalAlpha = 1; }
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };
