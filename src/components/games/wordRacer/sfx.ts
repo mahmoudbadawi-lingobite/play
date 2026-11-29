@@ -49,6 +49,11 @@ export function crash(ac: Ac, out: AudioNode, t = 0) {
   tone(ac, out, 'sine', 120, t, 0.5, 0.7, 40);
   tone(ac, out, 'square', 200, t + 0.05, 0.3, 0.12, 60);
 }
+// soft tyre squeal for a lane change: a short, quiet, high rubbery chirp
+export function squeal(ac: Ac, out: AudioNode, t = 0) {
+  noise(ac, out, t, 0.28, 0.8, 2600, 1500, 'bandpass', 3);
+  tone(ac, out, 'triangle', 1500, t, 0.22, 0.05, 1000);
+}
 export function whoosh(ac: Ac, out: AudioNode, t = 0) { noise(ac, out, t, 0.7, 0.22, 500, 2500, 'bandpass', 2); }
 export function start(ac: Ac, out: AudioNode, t = 0) {
   [0, 0.45, 0.9].forEach((d) => tone(ac, out, 'square', 523, t + d, 0.18, 0.16));
@@ -83,9 +88,9 @@ export const sfx = {
     muted = m; try { localStorage.setItem('wr-mute', m ? '1' : '0'); } catch { /* ignore */ }
     if (master && ctx) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.02);
   },
-  play(name: 'turbo' | 'crash' | 'whoosh' | 'start' | 'finish') {
+  play(name: 'turbo' | 'crash' | 'whoosh' | 'start' | 'finish' | 'squeal') {
     if (!ctx || !master || muted) return;
-    const f = { turbo, crash, whoosh, start, finish }[name]; f(ctx, master, ctx.currentTime + 0.01);
+    const f = { turbo, crash, whoosh, start, finish, squeal }[name]; f(ctx, master, ctx.currentTime + 0.01);
   },
   // any car id works: tuk-tuk, bus and truck have their own horn, every other car uses the car horn
   horn(carId: string) { if (!ctx || !master || muted) return; const kind: HornKind = carId === 'tuktuk' || carId === 'bus' || carId === 'truck' ? carId : 'car'; horn(ctx, master, kind, ctx.currentTime + 0.01); },
