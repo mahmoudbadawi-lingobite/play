@@ -18,15 +18,23 @@ const CARS = [
   { id: 'blue', scale: 1 },
   { id: 'red', scale: 1 },
   { id: 'green', scale: 1 },
-  { id: 'coupe', scale: 1.15 },
-  { id: 'tuktuk', scale: 0.95 },
-  { id: 'bus', scale: 1.05 },
-  { id: 'truck', scale: 1.15 },
+  { id: 'coupe', scale: 1.05 },
+  { id: 'tuktuk', scale: 0.8 },
+  { id: 'bus', scale: 0.9 },
+  { id: 'truck', scale: 1 },
 ] as const;
 const MAX_Q = 10;
-const FLAT_GROUND: string[] = ['saudi', 'candy']; // tracks whose bottom edge is busy: use one flat road colour
+const FLAT_GROUND: string[] = ['saudi', 'candy'];
+// new tracks: a dark road that clearly runs away from the car, plus roadside scenery that streams past
+const ROADS: Record<string, { road: string; edge: string; sc: string }> = {
+  egypt: { road: '#4d453d', edge: '#f2e6c4', sc: 'sc-egypt' },
+  saudi: { road: '#4a4540', edge: '#f4ead0', sc: 'sc-saudi' },
+  candy: { road: '#6a3d28', edge: '#ffd6ea', sc: 'sc-candy' },
+  snow: { road: '#4a5364', edge: '#ffffff', sc: 'sc-snow' },
+  beach: { road: '#4f4a46', edge: '#f6efd8', sc: 'sc-beach' },
+}; // tracks whose bottom edge is busy: use one flat road colour
 // Files in public/word-racer carry a numeric prefix (added by the GitHub uploader).
-const FILE_NO: Record<string, number> = { 'bg-city': 1, 'bg-forest': 2, 'bg-space': 3, 'car-blue': 4, 'car-red': 5, 'car-green': 6, 'turbo': 7, 'crash': 8, 'finish': 9, 'board': 10, 'beam': 11, 'pillar': 12, 'bg-egypt': 1, 'bg-saudi': 2, 'bg-candy': 3, 'bg-snow': 4, 'bg-beach': 5, 'car-coupe': 6, 'car-tuktuk': 7, 'car-bus': 8, 'car-truck': 9 };
+const FILE_NO: Record<string, number> = { 'bg-city': 1, 'bg-forest': 2, 'bg-space': 3, 'car-blue': 4, 'car-red': 5, 'car-green': 6, 'turbo': 7, 'crash': 8, 'finish': 9, 'board': 10, 'beam': 11, 'pillar': 12, 'bg-egypt': 1, 'bg-saudi': 2, 'bg-candy': 3, 'bg-snow': 4, 'bg-beach': 5, 'car-coupe': 6, 'car-tuktuk': 7, 'car-bus': 8, 'car-truck': 9, 'sc-egypt': 1, 'sc-saudi': 2, 'sc-candy': 3, 'sc-snow': 4, 'sc-beach': 5 };
 
 type ThemeId = (typeof THEMES)[number]['id'];
 type CarId = (typeof CARS)[number]['id'];
@@ -112,7 +120,7 @@ export function WordRacerGame({ items, onFinish }: GameProps) {
   const questions = useMemo(() => buildQuestions(items), [items]);
 
   useEffect(() => {
-    const names = ['bg-forest', 'bg-city', 'bg-space', 'bg-egypt', 'bg-saudi', 'bg-candy', 'bg-snow', 'bg-beach', 'car-blue', 'car-red', 'car-green', 'car-coupe', 'car-tuktuk', 'car-bus', 'car-truck', 'board', 'beam', 'pillar', 'turbo', 'crash', 'finish'];
+    const names = ['bg-forest', 'bg-city', 'bg-space', 'bg-egypt', 'bg-saudi', 'bg-candy', 'bg-snow', 'bg-beach', 'sc-egypt', 'sc-saudi', 'sc-candy', 'sc-snow', 'sc-beach', 'car-blue', 'car-red', 'car-green', 'car-coupe', 'car-tuktuk', 'car-bus', 'car-truck', 'board', 'beam', 'pillar', 'turbo', 'crash', 'finish'];
     Promise.all(names.map(loadImg)).then((arr) => { names.forEach((n, i) => (imgs.current[n] = arr[i])); setReady(true); });
   }, []);
 
@@ -205,8 +213,17 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
       if (bg && bg.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip(); ctx.filter = 'blur(14px)'; ctx.drawImage(bg, 0, bg.naturalHeight - 3, bg.naturalWidth, 3, -30, HY + 20, W + 60, H - HY + 40); ctx.restore(); }
       // scrolling road bands: the ground visibly streams toward the player
       ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip();
-      for (let i = 0; i < 14; i++) { const z0 = ((i / 14) + (s.dist * 0.9) % (1 / 7)) % 1; const z1 = Math.min(1, z0 + 0.035); if (i % 2) continue; ctx.fillStyle = 'rgba(60,30,10,0.10)'; ctx.fillRect(0, road(z0).y, W, road(z1).y - road(z0).y); }
+      for (let i = 0; i < 14 && !ROADS[theme]; i++) { const z0 = ((i / 14) + (s.dist * 0.9) % (1 / 7)) % 1; const z1 = Math.min(1, z0 + 0.035); if (i % 2) continue; ctx.fillStyle = 'rgba(60,30,10,0.10)'; ctx.fillRect(0, road(z0).y, W, road(z1).y - road(z0).y); }
       ctx.restore();
+      const RD = ROADS[theme];
+      if (RD) {
+        const r0 = road(0), r1 = road(1);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, HY + 39, W, H); ctx.clip();
+        ctx.fillStyle = RD.road; ctx.beginPath(); ctx.moveTo(W / 2 - r0.half, r0.y); ctx.lineTo(W / 2 + r0.half, r0.y); ctx.lineTo(W / 2 + r1.half, r1.y); ctx.lineTo(W / 2 - r1.half, r1.y); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = RD.edge;
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(W / 2 + sd * r0.half, r0.y); ctx.lineTo(W / 2 + sd * r0.half * 1.07, r0.y); ctx.lineTo(W / 2 + sd * r1.half * 1.07, r1.y); ctx.lineTo(W / 2 + sd * r1.half, r1.y); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
       ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       for (let i = 0; i < 12; i++) { const z = ((i / 12) + (s.dist * 0.7) % (1 / 12)) % 1; const a = road(z), b = road(Math.min(1, z + 0.03)); for (const k of [-1 / 3, 1 / 3]) { ctx.lineWidth = 3 + a.t * 9; ctx.beginPath(); ctx.moveTo(W / 2 + a.half * k, a.y); ctx.lineTo(W / 2 + b.half * k, b.y); ctx.stroke(); } }
       if (s.done) { const f = imgs['finish']; if (f && f.naturalWidth) ctx.drawImage(f, W / 2 - 260, HY + 60, 520, 460); }
@@ -214,6 +231,13 @@ function Race({ fs, questions, theme, car, imgs, onFinish }: { fs: FsApi; questi
       ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineCap = 'round';
       for (let i = 0; i < 16; i++) { const z = (((i * 0.137) % 1) + s.dist * 1.6) % 1; const r = road(z); const rx = ((i * 0.618) % 1) * 2 - 1; const x = W / 2 + rx * r.half * 1.15; ctx.lineWidth = 1 + r.t * 4; ctx.globalAlpha = 0.15 + r.t * 0.35; ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x + rx * r.t * 10, r.y + 10 + r.t * 70 * Math.min(1.6, s.speed + 0.4)); ctx.stroke(); }
       ctx.restore();
+      if (RD && imgs[RD.sc] && imgs[RD.sc].naturalWidth) {
+        const im = imgs[RD.sc], cwid = im.naturalWidth / 4, N = 6, u = s.dist * 0.7;
+        const list: { z: number; side: number; pick: number }[] = [];
+        for (let j = 0; j < N; j++) { const val = j / N + u, id = Math.floor(val) * N + j; for (const side of [-1, 1]) list.push({ z: val % 1, side, pick: (((id * 7 + (side > 0 ? 3 : 0)) * 2654435761) >>> 0) % 4 }); }
+        list.sort((a, b) => a.z - b.z);
+        for (const o of list) { const rr = road(o.z); const h = 330 * rr.t; if (h < 6) continue; const w = h * (cwid / im.naturalHeight); const x = W / 2 + o.side * (rr.half * 1.16 + w * 0.5); ctx.drawImage(im, o.pick * cwid, 0, cwid, im.naturalHeight, x - w / 2, rr.y - h, w, h); }
+      }
       // the car stays fixed (only lane changes); the road scrolls under it
       const cw = 200 * (CARS.find((c) => c.id === car)?.scale ?? 1);
       const cx = W / 2 + (s.lane - 1) * (W * 0.3);
