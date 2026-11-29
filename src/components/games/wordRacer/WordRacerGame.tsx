@@ -159,46 +159,49 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       if (ci && ci.naturalWidth) ctx.drawImage(ci, -cw / 2, -cw * (ci.naturalHeight / ci.naturalWidth), cw, cw * (ci.naturalHeight / ci.naturalWidth));
       ctx.restore();
       if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = (260 + (1 - s.crash) * 60) * 1.3; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
-      // sign gantry: fixed high, right under the question banner, always readable
+      // sign gantry: starts high under the banner (readable), comes toward the player, grows, passes over the car, leaves the bottom
       const bl = wrap(q.clue, W * 0.8, 38); const bbot = 14 + Math.min(40 + bl.length * 46, 200);
+      let gk = 0.75, gfoot0 = 0, gfoot = 0;
       if (!s.done) {
-        const lw = W * 0.3, ph = lw * 0.82, beamY = bbot + 56;
+        const z = s.hit ? 1 + s.past * 0.55 : Math.min(1, (1 - s.gate) / 0.95);
+        const k = z <= 1 ? 0.75 + 0.25 * z : 1 + (z - 1) * 1.2;
+        const lw = W * 0.3 * k, ph = lw * 0.82;
+        const foot0 = bbot + 70 + W * 0.3 * 0.75 * 0.82;
+        const footY = foot0 + (H * 0.93 + 10 - foot0) * z;
+        gk = k; gfoot0 = foot0; gfoot = footY;
+        const beamY = footY - ph, span = lw * 1.55, top = beamY - 46 * k;
         const bd = imgs['board'], picked = s.hit ? Math.round(s.tx) : -1;
-        const span = lw * 1.55;
-        const off = s.hit ? -0 : -(1 - Math.min(1, (1 - s.gate) * 20)) * (ph + lw);
-        ctx.save(); ctx.translate(0, off);
-        // arched steel gantry, like a real highway sign bridge: tube arch over the road, truss beam under it, boards hung from the beam
+        ctx.save(); ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0));
         {
-          const xl = W / 2 - span, xr = W / 2 + span, top = bbot + 10, foot = beamY + ph, rr = 80;
-          const tube = (w: number, col: string) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(xl, foot); ctx.lineTo(xl, top + rr); ctx.quadraticCurveTo(xl, top, xl + rr, top); ctx.lineTo(xr - rr, top); ctx.quadraticCurveTo(xr, top, xr, top + rr); ctx.lineTo(xr, foot); ctx.stroke(); };
+          const xl = W / 2 - span, xr = W / 2 + span, rr = 80 * k;
+          const tube = (w: number, col: string) => { ctx.strokeStyle = col; ctx.lineWidth = w * k; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(xl, footY); ctx.lineTo(xl, top + rr); ctx.quadraticCurveTo(xl, top, xl + rr, top); ctx.lineTo(xr - rr, top); ctx.quadraticCurveTo(xr, top, xr, top + rr); ctx.lineTo(xr, footY); ctx.stroke(); };
           tube(20, '#3d4650'); tube(14, '#8d98a4'); tube(5, '#cfd6dd');
-          // truss beam
-          const ty = beamY - 12; ctx.fillStyle = '#6f7a86'; ctx.fillRect(xl, ty - 7, xr - xl, 5); ctx.fillRect(xl, ty + 8, xr - xl, 5);
-          ctx.strokeStyle = '#4a535d'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = xl; x < xr - 14; x += 28) { ctx.moveTo(x, ty + 10); ctx.lineTo(x + 14, ty - 5); ctx.lineTo(x + 28, ty + 10); } ctx.stroke();
-          // hangers from the arch to the beam
-          ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5; for (const hx of [-lw * 1.0, 0, lw * 1.0]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7); ctx.stroke(); }
+          const ty = beamY - 12 * k; ctx.fillStyle = '#6f7a86'; ctx.fillRect(xl, ty - 7 * k, xr - xl, 5 * k); ctx.fillRect(xl, ty + 8 * k, xr - xl, 5 * k);
+          ctx.strokeStyle = '#4a535d'; ctx.lineWidth = 3 * k; ctx.beginPath(); for (let x = xl; x < xr - 14 * k; x += 28 * k) { ctx.moveTo(x, ty + 10 * k); ctx.lineTo(x + 14 * k, ty - 5 * k); ctx.lineTo(x + 28 * k, ty + 10 * k); } ctx.stroke();
+          ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5 * k; for (const hx of [-lw, 0, lw]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7 * k); ctx.stroke(); }
         }
         for (let l = 0; l < 3; l++) {
           const x = W / 2 + (l - 1) * lw; const bw = lw * 0.94, bh = lw * 0.52, by = beamY + lw * 0.03;
-          ctx.globalAlpha = s.hit && picked !== l ? 0.6 : 1;
+          ctx.globalAlpha = Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)) * (s.hit && picked !== l ? 0.6 : 1);
           if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
-          const opt = q.opts[l]; let fs = 40; let lines = wrap(opt.label, bw * 0.78, fs);
-          while (fs > 14 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
+          const opt = q.opts[l]; let fs = Math.max(14, Math.min(44, lw * 0.2)); let lines = wrap(opt.label, bw * 0.78, fs);
+          while (fs > 11 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
           ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const lh = fs * 1.1; const col = picked === l ? (opt.ok ? '#b6ffb0' : '#ffb0b0') : '#ffffff';
           lines.slice(0, 3).forEach((ln, k2) => { ctx.fillStyle = col; ctx.fillText(ln, x, by + bh * 0.52 + (k2 - (Math.min(lines.length, 3) - 1) / 2) * lh); });
-          ctx.globalAlpha = 1;
         }
         ctx.restore();
-        // time bar: how long until the lane is locked in
-        if (!s.hit) { const frac = Math.max(0, Math.min(1, (s.gate - 0.05) / 0.95)); ctx.fillStyle = 'rgba(40,24,10,0.55)'; ctx.beginPath(); ctx.roundRect(W * 0.2, beamY + ph + 14, W * 0.6, 12, 6); ctx.fill(); ctx.fillStyle = frac > 0.25 ? '#ffd24a' : '#ff6b4a'; ctx.beginPath(); ctx.roundRect(W * 0.2, beamY + ph + 14, Math.max(12, W * 0.6 * frac), 12, 6); ctx.fill(); }
       }
       // question board
+      // the question banner travels with the gantry as one unit
+      const bdy = s.done ? 0 : gfoot - gfoot0; const bkk = gk <= 1 ? 0.85 + 0.6 * (gk - 0.75) : 1 + (gk - 1) * 0.6; const bcy = (14 + bbot) / 2;
+      ctx.save(); ctx.globalAlpha = s.done ? 1 : Math.min(1, (1 - s.gate) * 12 + (s.hit ? 1 : 0)); ctx.translate(W / 2, bcy + bdy); ctx.scale(bkk, bkk); ctx.translate(-W / 2, -bcy);
       const lines = wrap(q.clue, W * 0.8, 38); ctx.fillStyle = 'rgba(40,24,10,0.82)'; const bh = 40 + lines.length * 46; ctx.beginPath(); ctx.roundRect(W * 0.04, 14, W * 0.92, Math.min(bh, 200), 24); ctx.fill();
       ctx.strokeStyle = '#e0a458'; ctx.lineWidth = 5; ctx.stroke();
       ctx.font = '800 38px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
       lines.slice(0, 4).forEach((ln, k) => ctx.fillText(ln, W / 2, 14 + 20 + 26 + k * 46));
-      if (s.msgT > 0) { ctx.globalAlpha = Math.min(1, s.msgT * 2); ctx.font = '900 58px system-ui, sans-serif'; const m = ctx.measureText('x'); void m; const ok = hudRef.current.ok; let mf = 58; while (mf > 24 && ctx.measureText(hudRef.current.msg).width > W * 0.9) { mf -= 4; ctx.font = `900 ${mf}px system-ui, sans-serif`; } outlined(hudRef.current.msg, W / 2, H * 0.5, ok ? '#ffe45c' : '#ff8d8d', '#3b2410', 10); ctx.globalAlpha = 1; }
+      ctx.restore();
+      if (s.msgT > 0) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = Math.min(1, s.msgT * 2); ctx.font = '900 58px system-ui, sans-serif'; const m = ctx.measureText('x'); void m; const ok = hudRef.current.ok; let mf = 58; while (mf > 24 && ctx.measureText(hudRef.current.msg).width > W * 0.9) { mf -= 4; ctx.font = `900 ${mf}px system-ui, sans-serif`; } outlined(hudRef.current.msg, W / 2, H * 0.5, ok ? '#ffe45c' : '#ff8d8d', '#3b2410', 10); ctx.globalAlpha = 1; }
       ctx.restore();
       raf = requestAnimationFrame(frame);
     };
