@@ -148,46 +148,50 @@ function Race({ questions, theme, car, imgs, onFinish }: { questions: Q[]; theme
       ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineCap = 'round';
       for (let i = 0; i < 16; i++) { const z = (((i * 0.137) % 1) + s.dist * 1.6) % 1; const r = road(z); const rx = ((i * 0.618) % 1) * 2 - 1; const x = W / 2 + rx * r.half * 1.15; ctx.lineWidth = 1 + r.t * 4; ctx.globalAlpha = 0.15 + r.t * 0.35; ctx.beginPath(); ctx.moveTo(x, r.y); ctx.lineTo(x + rx * r.t * 10, r.y + 10 + r.t * 70 * Math.min(1.6, s.speed + 0.4)); ctx.stroke(); }
       ctx.restore();
-      // roadside posts streaming past (scenery scroll)
-      for (const side of [-1, 1]) for (let i = 0; i < 8; i++) { const z = ((i / 8) + s.dist * 0.5) % 1; const r = road(z); const px = W / 2 + side * (r.half * 1.12 + 8 + r.t * 40); const pw2 = 3 + r.t * 14, phh = 10 + r.t * 70; ctx.fillStyle = '#f1e3c4'; ctx.strokeStyle = '#4a3418'; ctx.lineWidth = 1 + r.t * 3; ctx.beginPath(); ctx.roundRect(px - pw2 / 2, r.y - phh, pw2, phh, pw2 / 3); ctx.fill(); ctx.stroke(); }
-      // the car stays fixed (only lane changes); the road, scenery and gantry move toward the player
-      // right answer: after the gantry passes over, the car drives up and away into the distance
-      const passed = s.hit && q.opts[Math.round(s.tx)].ok;
-      const away = passed ? Math.max(0, Math.min(1, (s.past - 0.2) / 0.8)) : 0;
-      const ea = 1 - Math.pow(1 - away, 2);
-      const csc = 1 - 0.7 * ea, cw = 200 * csc;
-      const cx = W / 2 + (s.lane - 1) * (W * 0.3) * (1 - 0.6 * ea);
-      const cy = H * 0.93 + (HY + 60 - H * 0.93) * ea + Math.sin(now / 95) * 3 * csc;
-      const carAlpha = 1 - Math.max(0, (away - 0.6) / 0.4);
+      // the car stays fixed (only lane changes); the road scrolls under it
+      const cw = 200;
+      const cx = W / 2 + (s.lane - 1) * (W * 0.3);
+      const cy = H * 0.93 + Math.sin(now / 95) * 3;
       const ci = imgs[`car-${car}`];
-      ctx.save(); ctx.globalAlpha = carAlpha; ctx.translate(cx, cy);
+      ctx.save(); ctx.translate(cx, cy);
       ctx.rotate((s.tx - s.lane) * 0.16 + Math.sin(now / 240) * 0.014);
-      if (s.boost > 0) { const t = imgs['turbo']; if (t && t.naturalWidth) { ctx.globalAlpha = Math.min(1, s.boost * 1.5) * carAlpha; ctx.save(); ctx.translate(0, 20 * csc); ctx.scale(1, -1); ctx.drawImage(t, -cw * 0.55, 0, cw * 1.1, cw * 1.1 * (0.85 + 0.15 * Math.sin(now / 40))); ctx.restore(); ctx.globalAlpha = carAlpha; } }
+      if (s.boost > 0) { const t = imgs['turbo']; if (t && t.naturalWidth) { ctx.globalAlpha = Math.min(1, s.boost * 1.5); ctx.save(); ctx.translate(0, 20); ctx.scale(1, -1); ctx.drawImage(t, -cw * 0.55, 0, cw * 1.1, cw * 1.1 * (0.85 + 0.15 * Math.sin(now / 40))); ctx.restore(); ctx.globalAlpha = 1; } }
       if (ci && ci.naturalWidth) ctx.drawImage(ci, -cw / 2, -cw * (ci.naturalHeight / ci.naturalWidth), cw, cw * (ci.naturalHeight / ci.naturalWidth));
       ctx.restore();
-      if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = (260 + (1 - s.crash) * 60) * 1.3 * csc; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
-      // gantry: spawns small at the horizon, grows as it approaches, passes over the car, then leaves the screen
+      if (s.crash > 0) { const c = imgs['crash']; if (c && c.naturalWidth) { ctx.globalAlpha = Math.min(1, s.crash * 1.5); const sc = (260 + (1 - s.crash) * 60) * 1.3; ctx.drawImage(c, cx - sc / 2, cy - cw * 0.9 - sc * 0.3, sc, sc); ctx.globalAlpha = 1; } }
+      // sign gantry: fixed high, right under the question banner, always readable
+      const bl = wrap(q.clue, W * 0.8, 38); const bbot = 14 + Math.min(40 + bl.length * 46, 200);
       if (!s.done) {
-        const z = Math.min(1 - s.gate, 0.95) + s.past * 0.45;
-        const k = z <= 1 ? 0.6 + 0.4 * Math.pow(z, 1.3) : 1 + (z - 1) * 1.6;
-        const baseY = HY + 30 + (H * 0.93 - HY - 30) * z;
-        const lw = W * 0.3 * k, ph = lw * 0.9, beamY = baseY - ph, span = lw * 1.55, pw = ph * 0.27;
-        const bd = imgs['board'], bm = imgs['beam'], pl = imgs['pillar'], picked = s.hit ? Math.round(s.tx) : -1;
-        ctx.save(); ctx.globalAlpha = Math.min(1, z * 8 + 0.2);
-        if (pl && pl.naturalWidth) for (const sx of [-1, 1]) ctx.drawImage(pl, W / 2 + sx * span - pw / 2, beamY, pw, ph);
-        if (bm && bm.naturalWidth) ctx.drawImage(bm, W / 2 - span - pw / 2, beamY - lw * 0.07, span * 2 + pw, lw * 0.14);
+        const lw = W * 0.3, ph = lw * 0.82, beamY = bbot + 56;
+        const bd = imgs['board'], picked = s.hit ? Math.round(s.tx) : -1;
+        const span = lw * 1.55;
+        const off = s.hit ? -0 : -(1 - Math.min(1, (1 - s.gate) * 20)) * (ph + lw);
+        ctx.save(); ctx.translate(0, off);
+        // arched steel gantry, like a real highway sign bridge: tube arch over the road, truss beam under it, boards hung from the beam
+        {
+          const xl = W / 2 - span, xr = W / 2 + span, top = bbot + 10, foot = beamY + ph, rr = 80;
+          const tube = (w: number, col: string) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(xl, foot); ctx.lineTo(xl, top + rr); ctx.quadraticCurveTo(xl, top, xl + rr, top); ctx.lineTo(xr - rr, top); ctx.quadraticCurveTo(xr, top, xr, top + rr); ctx.lineTo(xr, foot); ctx.stroke(); };
+          tube(20, '#3d4650'); tube(14, '#8d98a4'); tube(5, '#cfd6dd');
+          // truss beam
+          const ty = beamY - 12; ctx.fillStyle = '#6f7a86'; ctx.fillRect(xl, ty - 7, xr - xl, 5); ctx.fillRect(xl, ty + 8, xr - xl, 5);
+          ctx.strokeStyle = '#4a535d'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = xl; x < xr - 14; x += 28) { ctx.moveTo(x, ty + 10); ctx.lineTo(x + 14, ty - 5); ctx.lineTo(x + 28, ty + 10); } ctx.stroke();
+          // hangers from the arch to the beam
+          ctx.strokeStyle = '#59636e'; ctx.lineWidth = 5; for (const hx of [-lw * 1.0, 0, lw * 1.0]) { ctx.beginPath(); ctx.moveTo(W / 2 + hx, top); ctx.lineTo(W / 2 + hx, ty - 7); ctx.stroke(); }
+        }
         for (let l = 0; l < 3; l++) {
           const x = W / 2 + (l - 1) * lw; const bw = lw * 0.94, bh = lw * 0.52, by = beamY + lw * 0.03;
-          if (s.hit && picked !== l) ctx.globalAlpha = 0.6;
+          ctx.globalAlpha = s.hit && picked !== l ? 0.6 : 1;
           if (bd && bd.naturalWidth) ctx.drawImage(bd, x - bw / 2, by, bw, bh);
-          const opt = q.opts[l]; let fs = Math.max(14, Math.min(44, lw * 0.2)); let lines = wrap(opt.label, bw * 0.78, fs);
-          while (fs > 11 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
+          const opt = q.opts[l]; let fs = 40; let lines = wrap(opt.label, bw * 0.78, fs);
+          while (fs > 14 && lines.some((ln) => ctx.measureText(ln).width > bw * 0.8)) { fs -= 2; lines = wrap(opt.label, bw * 0.78, fs); }
           ctx.font = `800 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           const lh = fs * 1.1; const col = picked === l ? (opt.ok ? '#b6ffb0' : '#ffb0b0') : '#ffffff';
           lines.slice(0, 3).forEach((ln, k2) => { ctx.fillStyle = col; ctx.fillText(ln, x, by + bh * 0.52 + (k2 - (Math.min(lines.length, 3) - 1) / 2) * lh); });
-          ctx.globalAlpha = Math.min(1, z * 8 + 0.2);
+          ctx.globalAlpha = 1;
         }
         ctx.restore();
+        // time bar: how long until the lane is locked in
+        if (!s.hit) { const frac = Math.max(0, Math.min(1, (s.gate - 0.05) / 0.95)); ctx.fillStyle = 'rgba(40,24,10,0.55)'; ctx.beginPath(); ctx.roundRect(W * 0.2, beamY + ph + 14, W * 0.6, 12, 6); ctx.fill(); ctx.fillStyle = frac > 0.25 ? '#ffd24a' : '#ff6b4a'; ctx.beginPath(); ctx.roundRect(W * 0.2, beamY + ph + 14, Math.max(12, W * 0.6 * frac), 12, 6); ctx.fill(); }
       }
       // question board
       const lines = wrap(q.clue, W * 0.8, 38); ctx.fillStyle = 'rgba(40,24,10,0.82)'; const bh = 40 + lines.length * 46; ctx.beginPath(); ctx.roundRect(W * 0.04, 14, W * 0.92, Math.min(bh, 200), 24); ctx.fill();
