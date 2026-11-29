@@ -795,10 +795,10 @@ html[data-theme="kid"],
   [data-theme="kid"] .kid-game-card:not(.kid-mini) { --s: 1; display: flex; flex-direction: column; min-height: 0; }
   [data-theme="kid"] .kid-game-card:not(.kid-mini) .kg-art {
     position: relative; top: auto; left: auto; transform: none; flex: none;
-    width: 100%; height: calc(var(--ch) * 0.92);
-    background-size: contain; background-position: center bottom;
-    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 82%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0, #000 82%, transparent 100%);
+    width: 100%; height: auto; aspect-ratio: var(--ar);
+    background-size: 100% 100%; background-position: center;
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 88%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 88%, transparent 100%);
   }
   [data-theme="kid"] .kid-game-card:not(.kid-mini) .kg-body { padding: 0.1rem 4.6rem 1.1rem 1.1rem; }
   [data-theme="kid"] .kid-game-card:not(.kid-mini) .kg-title { font-size: 1.2rem; max-width: 100%; }
