@@ -13,6 +13,7 @@ import { CrosswordGame } from './CrosswordGame';
 import { PictureMatchGame } from './PictureMatchGame';
 import { HangmanGame } from './HangmanGame';
 import { CritterClashGame } from './critterClash/CritterClashGame';
+import { CarArenaGame } from './carArena/CarArenaGame';
 import { BlockQuestGame } from './blockQuest/BlockQuestGame';
 import { WordRacerGame } from './wordRacer/WordRacerGame';
 import { TreasureHuntGame } from './treasureHunt/TreasureHuntGame';
@@ -29,6 +30,8 @@ export interface GameProps {
   onFinish: (accuracyPercent: number, xpOverride?: number) => void;
   /** Round length chosen by the player (how many questions to play). Games without a chooser ignore it. */
   maxQuestions?: number;
+  /** Every item of the set (before a round length trims `items`), for games that build wrong answers from the whole set. */
+  allItems?: ContentSet['items'];
 }
 
 /** Round lengths a player can pick per game. `def` is the length the game has always used, so it stays the default. */
@@ -86,6 +89,7 @@ const GAME_COMPONENTS: Record<GameKey, React.ComponentType<GameProps>> = {
   'picture-match': PictureMatchGame,
   'hangman': HangmanGame,
   'critter-clash': CritterClashGame,
+  'car-arena': CarArenaGame,
 };
 
 export function GameShell() {
@@ -229,7 +233,7 @@ export function GameShell() {
     );
   }
 
-  const ownFullscreen = gameKey === 'critter-clash' || gameKey === 'word-racer';
+  const ownFullscreen = gameKey === 'critter-clash' || gameKey === 'word-racer' || gameKey === 'car-arena';
   return (
     <div className={fs ? 'fixed inset-0 z-[100] overflow-y-auto bg-background' : undefined} data-fullscreen={fs ? 'on' : undefined}>
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -253,7 +257,7 @@ export function GameShell() {
         {choice && rounds == null ? (
           <RoundChooser gameKey={gameKey} choice={choice} onStart={(n) => { setRounds(n); startRef.current = Date.now(); }} />
         ) : (
-          <GameComponent key={roundKey} items={playItems} skill={set.skill} maxQuestions={opts ? effectiveRounds ?? undefined : undefined} onFinish={handleFinish} />
+          <GameComponent key={roundKey} items={playItems} allItems={set.items} skill={set.skill} maxQuestions={opts ? effectiveRounds ?? undefined : undefined} onFinish={handleFinish} />
         )}
       </div>
     </div>
