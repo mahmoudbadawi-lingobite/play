@@ -17,7 +17,7 @@ export function CarArenaGame({ items, allItems, maxQuestions, onFinish }: GamePr
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   useEffect(() => {
-    const strip = (list: GameProps['items']) => list.map((i) => ({ term: i.term, clue: i.clue, wrong: i.wrong }));
+    const strip = (list: GameProps['items']) => list.map((i) => ({ term: i.term, clue: i.clue, wrong: i.wrong, image: i.imageUrl || '' }));
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       const d = e.data as { type?: string; correct?: number; total?: number } | null;
