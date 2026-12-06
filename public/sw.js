@@ -1,7 +1,7 @@
 // LingoBite Play Service Worker — makes the app installable and gives an offline shell.
 // It deliberately does NOT cache game media (models, videos, sounds, art): those are large and change often,
 // so they always come straight from the network. Bump CACHE_NAME to make every client drop its old cache.
-const CACHE_NAME = 'lingobite-play-v1';
+const CACHE_NAME = 'lingobite-play-v2';
 const SCOPE = self.registration.scope; // e.g. https://play.example.org/
 const PRECACHE = ['logo-192.png', 'logo-512.png', 'apple-touch-icon.png', 'favicon.ico', 'manifest.json'];
 
@@ -32,6 +32,12 @@ self.addEventListener('fetch', (event) => {
 
   // Pages: network-first so a new deploy shows immediately; the cached shell is used only when offline.
   if (req.mode === 'navigate') {
+    // Car Arena is a separate game page, not the app shell: never store it as the offline
+    // page, and never serve the shell in its place. Plain network-only.
+    if (url.pathname.startsWith('/car-arena')) {
+      event.respondWith(fetch(req));
+      return;
+    }
     event.respondWith(
       fetch(req)
         .then((res) => {
