@@ -19,6 +19,8 @@ import { WordRacerGame } from './wordRacer/WordRacerGame';
 import { TreasureHuntGame } from './treasureHunt/TreasureHuntGame';
 import { useAvatarState } from '../../features/avatar/avatarStore';
 import { AvatarImage } from '../../features/avatar/AvatarImage';
+import { RateGame, RatingPill } from '../common/GameRating';
+import { useRatingStats } from '../../lib/ratings';
 
 import { registerRecordings } from '../../lib/speech';
 import { tr } from '../../i18n/tr';
@@ -98,6 +100,7 @@ export function GameShell() {
   const ref = searchParams.get('ref');
   const { t } = useTranslation();
   const { profile, isGuest } = useAuth();
+  const ratingStats = useRatingStats();
   const { addXP, xp: guestXP } = useGuestProgress();
   const avatar = useAvatarState();
 
@@ -220,6 +223,7 @@ export function GameShell() {
             </div>
           </div>
           {isGuest && <p className="mt-4 text-xs text-muted-foreground">{t('guestNoticeSave')} (session XP: {guestXP})</p>}
+          <RateGame gameKey={gameKey} userId={profile?.uid} />
           <div className="mt-6 flex justify-center gap-3">
             <button onClick={() => { setFinished(false); setRounds(null); setRoundKey((k) => k + 1); startRef.current = Date.now(); }} className="rounded-lg bg-secondary px-4 py-2 text-sm font-semibold text-secondary-foreground">
               {tr('Play again')}
@@ -251,7 +255,7 @@ export function GameShell() {
         </button>
       )}
       </div>
-      <p className="text-sm uppercase tracking-wide text-secondary">{tr(gameDef.name)}</p>
+      <p className="text-sm uppercase tracking-wide text-secondary">{tr(gameDef.name)} <RatingPill stat={ratingStats[gameKey]} /></p>
       <h1 className="font-display text-2xl font-bold text-primary">{set.title}</h1>
       <div className="mt-6 ltr-always">
         {choice && rounds == null ? (
