@@ -3,12 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AnimatedLogo, AnimatedName, useLogoAnimation } from '../components/common/AnimatedLogo';
+import { RatingPill } from '../components/common/GameRating';
+import { useRatingStats } from '../lib/ratings';
 
 const PENDING_JOIN_CODE_KEY = 'pendingJoinCode';
 
 export function HomePage() {
   const { t, i18n } = useTranslation();
   const { profile, signInWithGoogle, continueAsGuest } = useAuth();
+  const ratingStats = useRatingStats();
   const logoAnim = useLogoAnimation('home');
   const navigate = useNavigate();
 
@@ -79,6 +82,7 @@ export function HomePage() {
             <span className="kg-emoji text-2xl">{g.icon}</span>
             <span className="kg-body">
               <span className="kg-title font-medium text-primary">{g.title}</span>
+              <RatingPill stat={ratingStats[g.key]} />
             </span>
           </div>
         ))}
