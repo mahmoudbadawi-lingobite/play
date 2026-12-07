@@ -6,6 +6,8 @@ import type { ContentSet } from '../types';
 
 import { useSubjects } from '../features/subjects/useSubjects';
 import { setLabel } from '../features/subjects/label';
+import { RatingPill } from '../components/common/GameRating';
+import { useRatingStats } from '../lib/ratings';
 
 import { tr } from '../i18n/tr';
 export function GamePickerPage() {
@@ -16,6 +18,7 @@ export function GamePickerPage() {
   const nRaw = searchParams.get('n');
   const [set, setSet] = useState<ContentSet | null>(null);
   const [loading, setLoading] = useState(true);
+  const ratingStats = useRatingStats();
 
   useEffect(() => {
     if (!setId) return;
@@ -53,6 +56,7 @@ export function GamePickerPage() {
             <span className="kg-emoji text-3xl">{g.icon}</span>
             <div className="kg-body">
               <p className="kg-title font-display font-semibold text-primary">{tr(g.name)}</p>
+              <RatingPill stat={ratingStats[g.key]} />
               <p className="kg-desc text-sm text-muted-foreground">{tr(g.description)}</p>
             </div>
             <span className="kg-go" aria-hidden="true" />
