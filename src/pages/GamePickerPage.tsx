@@ -99,7 +99,7 @@ export function GamePickerPage() {
       )}
       {games.some((g) => g.key === 'car-arena') && !ref && (
         <a
-          href="/car-arena/mp/"
+          href="/car-arena/mp/?combat=1&mp=1"
           data-game="friends"
           data-art="car"
           className="kid-game-card card-surface mt-4 flex items-center gap-4 border-2 border-secondary p-5 hover:bg-secondary/10"
