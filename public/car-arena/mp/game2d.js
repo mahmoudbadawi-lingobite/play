@@ -131,18 +131,24 @@ document.querySelectorAll('.btn').forEach((btn) => {
   document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
   if (fb) fb.addEventListener('click', async () => {
     try {
-      if (inFs()) { await ex.call(document); return; }
+      if (inFs()) { window.__fsManualExit = true; await ex.call(document); return; }
       if (req) { await req.call(de, { navigationUI: 'hide' }); return; }
     } catch (e) { /* fall through to the hint */ }
     if (window.__game) { const b = document.getElementById('banner'); b.textContent = 'iPhone: Share > Add to Home Screen'; b.style.opacity = 1; clearTimeout(b._t); b._t = setTimeout(() => { b.style.opacity = 0; }, 5000); }
   });
-  const pp = document.getElementById('fsprompt');
-  if (pp && !standalone && !EMBED) {
-    const hideP = () => { pp.style.display = 'none'; };
-    document.addEventListener('fullscreenchange', () => { if (inFs()) hideP(); });
-    setTimeout(() => { if (!inFs()) pp.style.display = 'flex'; }, 700);
-    setTimeout(hideP, 15000);
-    pp.addEventListener('click', () => { hideP(); if (fb) fb.click(); });
+  /* Auto full screen on game open: try immediately (works when the browser carries over the tap
+     that opened the game), and retry on the player's first touch if the first try is refused.
+     Stops for good once full screen is on, or once the player exits it via the floating icon. */
+  if (!standalone && !EMBED && req) {
+    let autoFsDone = false;
+    const tryFs = async () => {
+      if (autoFsDone || inFs() || window.__fsManualExit) return;
+      try { await req.call(de, { navigationUI: 'hide' }); autoFsDone = true; } catch (_) {}
+    };
+    tryFs();
+    const onFirstTouch = () => { tryFs(); if (autoFsDone || inFs() || window.__fsManualExit) document.removeEventListener('pointerdown', onFirstTouch); };
+    document.addEventListener('pointerdown', onFirstTouch);
+    document.addEventListener('fullscreenchange', () => { if (inFs()) { autoFsDone = true; document.removeEventListener('pointerdown', onFirstTouch); } });
   } }
 document.getElementById('reset').addEventListener('click', () => game.reset());
 
