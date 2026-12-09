@@ -68,6 +68,7 @@ export function GamePickerPage() {
         <Link
           to={`/hunt?set=${encodeURIComponent(set.id)}`}
           data-game="friends"
+          data-art="treasure"
           className="kid-game-card card-surface mt-4 flex items-center gap-4 border-2 border-secondary p-5 hover:bg-secondary/10"
         >
           <span className="kg-art" aria-hidden="true" />
@@ -84,6 +85,7 @@ export function GamePickerPage() {
         <Link
           to={`/critter?set=${encodeURIComponent(set.id)}`}
           data-game="friends"
+          data-art="critter"
           className="kid-game-card card-surface mt-4 flex items-center gap-4 border-2 border-secondary p-5 hover:bg-secondary/10"
         >
           <span className="kg-art" aria-hidden="true" />
@@ -94,6 +96,22 @@ export function GamePickerPage() {
           </div>
           <span className="kg-go" aria-hidden="true" />
         </Link>
+      )}
+      {games.some((g) => g.key === 'car-arena') && !ref && (
+        <a
+          href="/car-arena/mp/"
+          data-game="friends"
+          data-art="car"
+          className="kid-game-card card-surface mt-4 flex items-center gap-4 border-2 border-secondary p-5 hover:bg-secondary/10"
+        >
+          <span className="kg-art" aria-hidden="true" />
+          <span className="kg-emoji text-3xl">🚗</span>
+          <div className="kg-body">
+            <p className="kg-title font-display font-semibold text-primary">{tr('Car Arena with friends')}</p>
+            <p className="kg-desc text-sm text-muted-foreground">{tr('Open a live room (2 players). Bump, collect orbs and answer to win.')}</p>
+          </div>
+          <span className="kg-go" aria-hidden="true" />
+        </a>
       )}
     </div>
   );
