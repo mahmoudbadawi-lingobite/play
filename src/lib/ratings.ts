@@ -91,3 +91,15 @@ export async function submitRating(gameKey: string, stars: number, userId?: stri
     await supabase.from('game_ratings').insert({ game_key: gameKey, stars, user_id: userId ?? null });
   } catch { /* offline */ }
 }
+
+/** Whether the ratings backend exists (someone ran supabase/game_ratings_patch.sql).
+    Until then every rating UI stays hidden so the app looks unchanged. */
+export async function ratingsAvailable(): Promise<boolean> {
+  if (DEMO) return true;
+  try {
+    const { error } = await supabase.from('game_rating_stats').select('game_key', { count: 'exact', head: true });
+    return !error;
+  } catch {
+    return false;
+  }
+}
