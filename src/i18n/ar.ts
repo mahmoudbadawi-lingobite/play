@@ -14,6 +14,7 @@ export const AR: Record<string, string> = {
   "Guest play is not available right now. Please sign in instead.": "اللعب كضيف غير متاح الآن. سجّل الدخول بدلاً من ذلك.",
   "this device only": "على هذا الجهاز فقط",
   "How many questions?": "كم عدد الأسئلة؟", "Pick a shorter or longer round.": "اختر جولة أقصر أو أطول.", "Start": "ابدأ",
+  "Rate this game": "قيّم هذه اللعبة", "Thanks for rating!": "شكراً لتقييمك!", "{n} ratings": "{n} تقييم", "{n} stars": "{n} نجوم",
   "Questions per round in copied links": "عدد الأسئلة في الروابط المنسوخة", "Game default": "الافتراضي للعبة",
   "Search monsters": "ابحث عن وحوش", "Sign in to continue": "سجّل الدخول للمتابعة", "Sign in to play": "سجّل الدخول للعب", "Toggle language": "تغيير اللغة", "Toggle menu": "فتح القائمة",
   "Toggle full screen": "ملء الشاشة", "Enter full screen": "ملء الشاشة", "⛶ Enter full screen": "⛶ ملء الشاشة", "Exit full screen": "الخروج من ملء الشاشة", "Dismiss announcement": "إخفاء الإعلان",
