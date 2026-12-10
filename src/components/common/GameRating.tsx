@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../i18n/tr';
-import { RATING_MIN_COUNT, dismissRating, getMyRating, hasSettledRating, submitRating, type GameRatingStat } from '../../lib/ratings';
+import { RATING_MIN_COUNT, dismissRating, getMyRating, hasSettledRating, ratingsAvailable, submitRating, type GameRatingStat } from '../../lib/ratings';
 
 /** The little average pill: "★ 4.6 (23)". Hidden until RATING_MIN_COUNT
     students rated the game, and hidden when stats have not loaded. */
@@ -43,6 +43,15 @@ export function RateGame({ gameKey, userId }: { gameKey: string; userId?: string
   const [stars, setStars] = useState(0);
   const [done, setDone] = useState(false);
   const [skip, setSkip] = useState(false);
+  // Hidden until the ratings table exists (the SQL patch ran), so the app
+  // looks unchanged before setup.
+  const [available, setAvailable] = useState(false);
+
+  useEffect(() => {
+    let on = true;
+    ratingsAvailable().then((ok) => { if (on) setAvailable(ok); });
+    return () => { on = false; };
+  }, []);
 
   useEffect(() => {
     if (!userId || locked) return;
@@ -56,7 +65,7 @@ export function RateGame({ gameKey, userId }: { gameKey: string; userId?: string
     return () => { on = false; };
   }, [gameKey, userId, locked]);
 
-  if (skip || (locked && !done)) return null;
+  if (!available || skip || (locked && !done)) return null;
   const onSkip = () => { dismissRating(gameKey); setSkip(true); };
   const pick = (s: number) => {
     setStars(s);
