@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electro arena preview — hit animation proposal</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: system-ui, sans-serif; background: #0b1526; color: #eaf2ff; padding: 12px; max-width: 720px; margin: 0 auto; }
+  .banner { background: #7c2d12; color: #fff; font-weight: 700; text-align: center; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 14px; }
+  h1 { font-size: 18px; margin: 6px 0 2px; }
+  .sub { color: #9fb6d8; font-size: 13px; margin-bottom: 10px; }
+
+  /* ---- arena: same look as mq-arena ---- */
+  .mq-arena { position: relative; overflow: hidden; border-radius: 1.4rem; border: 4px solid #1b4fb3; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .mq-arena-bg { position: absolute; inset: 0; background: radial-gradient(600px 260px at 50% 20%, #bfe9ff, transparent 70%), linear-gradient(180deg, #7ccbff 0%, #a8e6a1 48%, #5cbf63 100%); }
+  .mq-field { position: relative; height: 330px; }
+  .fighter { position: absolute; aspect-ratio: 1; width: 34%; transform: translate(-50%, -96%); }
+  .fighter-player { left: 26%; top: 72%; }
+  .fighter-opp    { left: 74%; top: 62%; }
+  .fshadow { position: absolute; left: 50%; top: 96%; width: 74%; height: 13%; transform: translate(-50%,-50%); border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,.42), rgba(0,0,0,0) 70%); }
+  .fbody { position: relative; width: 100%; height: 100%; }
+  .fbody img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.28)); }
+  .facing-left { transform: scaleX(-1); }
+
+  /* ===== REAL idle from monsterAnimations.css (Electro = zappy) — currently NOT played in battle ===== */
+  .a-zappy{animation:zappy 1.4s steps(1,end) infinite}
+  @keyframes zappy{0%{transform:translate(0,0);filter:brightness(1)}60%{transform:translate(0,0)}64%{transform:translate(-8px,-4px) skewX(8deg);filter:brightness(1.7) drop-shadow(0 0 16px #ffe84a)}68%{transform:translate(8px,2px) skewX(-8deg);filter:brightness(2)}72%{transform:translate(-5px,0);filter:brightness(1.5) drop-shadow(0 0 20px #fff27a)}76%{transform:translate(4px,-3px)}80%{transform:translate(0,0);filter:brightness(1)}}
+
+  /* ===== REAL current hit (same for every monster) ===== */
+  .is-hit { animation: mq-hit .5s linear; }
+  @keyframes mq-hit { 0%,100% { transform: translateX(0); filter: none; } 20% { transform: translateX(-10px); filter: brightness(2) saturate(.2); } 40% { transform: translateX(10px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
+
+  /* ===== PROPOSED: Electro X-ray shock hit (plays on the target Electro shocks) ===== */
+  .is-shock { animation: mq-shock-shake .6s linear; }
+  @keyframes mq-shock-shake {
+    0%,100% { transform: translateX(0); }
+    10% { transform: translateX(-7px); } 20% { transform: translateX(7px); }
+    30% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+    55% { transform: translateX(-4px); } 70% { transform: translateX(3px); }
+  }
+  /* filter on the sprite only, so the bolt and the X-ray film keep their colors */
+  .is-shock img { animation: mq-shock-img .6s linear; }
+  @keyframes mq-shock-img {
+    0%,100% { filter: none; }
+    10% { filter: brightness(2.2) drop-shadow(0 0 18px #ffe84a); }
+    20% { filter: invert(.92) brightness(1.6) contrast(1.1); }  /* skeleton frame 1 */
+    30% { filter: brightness(2); }
+    40% { filter: invert(.92) brightness(1.6) contrast(1.1); }  /* skeleton frame 2 */
+    55% { filter: brightness(2.4) drop-shadow(0 0 22px #fff27a); }
+    70% { filter: brightness(1.5) drop-shadow(0 0 12px #ffe84a); }
+  }
+  /* dark "X-ray film" flash behind the target, synced to the invert frames */
+  .xray { position: absolute; inset: -6% -8%; border-radius: 14px; background: rgba(8,10,16,.85); opacity: 0; z-index: -1; }
+  .is-shock .xray { animation: mq-xray .6s linear; }
+  @keyframes mq-xray {
+    0%,16%,30%,36%,52%,100% { opacity: 0; }
+    20%,26% { opacity: 1; }
+    40%,46% { opacity: 1; }
+  }
+  /* lightning bolt overlay */
+  .bolt { position: absolute; left: 50%; top: -28%; width: 42%; transform: translateX(-50%); opacity: 0; pointer-events: none; z-index: 2; }
+  .is-shock .bolt { animation: mq-bolt .6s ease-out; }
+  @keyframes mq-bolt {
+    0% { opacity: 0; transform: translateX(-50%) translateY(-30%) scale(.7); }
+    8% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    55% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(-50%) translateY(4%) scale(1.05); }
+  }
+
+  /* attack lunge on the attacker (mirrors is-attacking) */
+  .is-attacking { transition: transform .38s ease; transform: translate(46%, -4%) scale(1.1); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+  button { font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer; background: #ffd23e; color: #3a2b00; box-shadow: 0 3px 0 #b78f00; }
+  button:active { transform: translateY(2px); box-shadow: none; }
+  .seg { display: flex; border: 2px solid #1b4fb3; border-radius: 12px; overflow: hidden; }
+  .seg button { border-radius: 0; background: #132747; color: #cfe0ff; box-shadow: none; padding: 10px 14px; font-size: 14px; }
+  .seg button.on { background: #1b4fb3; color: #fff; }
+  .note { font-size: 13px; color: #9fb6d8; line-height: 1.5; }
+  .note b { color: #eaf2ff; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .a-zappy, .is-hit, .is-shock, .is-shock img, .is-shock .bolt, .is-shock .xray { animation: none !important; }
+    .is-attacking { transition: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="banner">PREVIEW ONLY — not the live game. Nothing here changes Monster Quest.</div>
+  <h1>Electro: arena motion + X-ray shock hit</h1>
+  <p class="sub">Electro now keeps his monster-list idle motion in battle. Tap <b>Strike</b> to see the proposed shock hit on the target.</p>
+
+  <div class="mq-arena">
+    <div class="mq-arena-bg"></div>
+    <div class="mq-field">
+      <div class="fighter fighter-opp">
+        <div class="fshadow"></div>
+        <div class="fbody facing-left" id="oppBody">
+          <div class="xray"></div>
+          <svg class="bolt" viewBox="0 0 60 100" aria-hidden="true">
+            <polygon points="34,0 8,56 24,56 16,100 52,38 32,38 48,0" fill="#ffe84a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          </svg>
+          <img src="/monster-quest/sprites/rockzor.png" alt="Rockzor">
+        </div>
+      </div>
+      <div class="fighter fighter-player">
+        <div class="fshadow"></div>
+        <div class="fbody a-zappy" id="playerBody">
+          <img src="/monster-quest/sprites/zappy.png" alt="Electro">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="hit style">
+      <button id="segShock" class="on">X-ray shock (proposed)</button>
+      <button id="segCurrent">Current hit</button>
+    </div>
+    <button id="strike">⚡ Strike</button>
+  </div>
+
+  <p class="note" id="explain"><b>X-ray shock:</b> when Electro's attack lands, the target flashes a cartoon skeleton twice (inverted silhouette on a dark X-ray film), with a bolt overlay and yellow glow — the same filter language as Electro's own idle jolt, so the hit reads as <i>electric</i>, not generic. Electro's signature attack effect stays a separate layer on top.</p>
+
+<script>
+(function(){
+  var opp = document.getElementById('oppBody');
+  var player = document.getElementById('playerBody');
+  var strike = document.getElementById('strike');
+  var segShock = document.getElementById('segShock');
+  var segCurrent = document.getElementById('segCurrent');
+  var explain = document.getElementById('explain');
+  var mode = 'shock';
+  var busy = false;
+
+  function setMode(m){
+    mode = m;
+    segShock.classList.toggle('on', m === 'shock');
+    segCurrent.classList.toggle('on', m === 'current');
+    explain.innerHTML = m === 'shock'
+      ? '<b>X-ray shock:</b> when Electro\'s attack lands, the target flashes a cartoon skeleton twice (inverted silhouette on a dark X-ray film), with a bolt overlay and yellow glow — the same filter language as Electro\'s own idle jolt, so the hit reads as <i>electric</i>, not generic. Electro\'s signature attack effect stays a separate layer on top.'
+      : '<b>Current hit:</b> the same 0.5s shake + single brightness flash every monster uses today. No identity, no electricity.';
+  }
+  segShock.addEventListener('click', function(){ setMode('shock'); });
+  segCurrent.addEventListener('click', function(){ setMode('current'); });
+
+  function doStrike(){
+    if (busy) return; busy = true;
+    player.classList.add('is-attacking');
+    setTimeout(function(){
+      opp.classList.add(mode === 'shock' ? 'is-shock' : 'is-hit');
+    }, 380); /* matches the real Arena.tsx hit timing */
+    setTimeout(function(){ player.classList.remove('is-attacking'); }, 700);
+    setTimeout(function(){
+      opp.classList.remove('is-shock'); opp.classList.remove('is-hit');
+      busy = false;
+    }, 1050);
+  }
+  strike.addEventListener('click', doStrike);
+
+  /* deterministic freeze for screenshots: ?mode=shock&t=240 */
+  var q = new URLSearchParams(location.search);
+  if (q.has('t')) {
+    var t = parseFloat(q.get('t')) || 0;
+    setMode(q.get('mode') === 'current' ? 'current' : 'shock');
+    /* apply the hit state without the lunge, then pause every animation at t ms */
+    opp.classList.add(q.get('mode') === 'current' ? 'is-hit' : 'is-shock');
+    requestAnimationFrame(function(){
+      document.getAnimations().forEach(function(a){
+        a.pause();
+        if ((a.animationName === 'mq-shock' || a.animationName === 'mq-xray' || a.animationName === 'mq-bolt' || a.animationName === 'mq-hit')) {
+          a.currentTime = t;
+        } else if (a.animationName === 'zappy') {
+          a.currentTime = parseFloat(q.get('idle')) || 100;
+        }
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
