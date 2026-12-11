@@ -92,12 +92,12 @@ export function CarArenaGame({ items, allItems, maxQuestions, onFinish }: GamePr
         type="button"
         onClick={() => void toggleFull()}
         aria-pressed={full}
-        className="absolute right-2 top-2 z-10 rounded-full bg-black/55 px-3 py-1.5 text-sm font-semibold text-white"
+        className="absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1.5 text-sm font-semibold text-white"
         aria-label={full ? tr('Exit full screen') : tr('Full screen')}
       >
         {full ? `✕ ${tr('Exit full screen')}` : `⛶ ${tr('Full screen')}`}
       </button>
-      {fallback && <p role="status" className="pointer-events-none absolute right-2 top-12 z-10 max-w-[19rem] rounded-lg bg-black/80 px-3 py-2 text-xs text-white" dir="auto">{document.documentElement.lang === 'ar' ? 'اللعبة هتملى الصفحة بس في المتصفح ده. جرّب تفتحها في Chrome.' : 'Fills the page only in this browser. Try opening it in Chrome.'}</p>}
+      {fallback && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-10 w-max -translate-x-1/2 max-w-[19rem] rounded-lg bg-black/80 px-3 py-2 text-xs text-white" dir="auto">{document.documentElement.lang === 'ar' ? 'اللعبة هتملى الصفحة بس في المتصفح ده. جرّب تفتحها في Chrome.' : 'Fills the page only in this browser. Try opening it in Chrome.'}</p>}
     </div>
   );
 }
