@@ -53,6 +53,7 @@ function Shell() {
   const fs = useShellFullscreen(root);
   const panel = usePanelBridge();   // set while a page (shop, bag...) is open over the world
   const [ask, setAsk] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   // Offer full screen once per visit, a moment after the game opens (not on iPhone Safari, which cannot do it, and not when installed as an app).
   useEffect(() => {
     if (askedThisVisit || !fs.supported) return;
@@ -84,7 +85,8 @@ function Shell() {
           </div>
         </header>
         <div className="mq-shell-grid md:grid md:grid-cols-[150px_1fr] md:gap-4">
-          <nav className="mq-nav" aria-label={tr('Monster Quest')}>
+          {fs.isFs && <button type="button" className="mq-battle-nav-toggle" aria-expanded={navOpen} aria-controls="mq-shell-navigation" aria-label={navOpen ? tr('Hide menu') : tr('Show menu')} onClick={() => setNavOpen((open) => !open)}>{navOpen ? '‹' : '›'}</button>}
+          <nav id="mq-shell-navigation" className="mq-nav" aria-label={tr('Monster Quest')}>
             {fs.isFs && <button type="button" className="mq-nav-item mq-nav-exit" onClick={() => { sfx.click(); fs.exit(); }} title={tr('Exit full screen')}><img className="mq-nav-ico" src={ui('exit')} alt="" draggable={false} /><span>{tr('Exit')}</span></button>}
             {nav.map((n) => {
               const id = n.to || 'home';
