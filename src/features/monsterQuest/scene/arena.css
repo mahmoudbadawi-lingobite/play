@@ -89,3 +89,38 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .mq-brazier, .mq-brazier-glow, .mq-fighter-lift { animation: none; } }
+
+/* Compact touch landscape: keep the battle stage and the control dock in separate rows. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1100px) and (max-height: 480px) and (pointer: coarse) and (hover: none) {
+  .mq-arena.mq-battle { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .mq-battle .mq-view { position: relative; inset: auto; min-height: 0; }
+  .mq-battle .mq-hud-head { top: 6px; left: 8px; right: max(8px, env(safe-area-inset-right, 0px)); gap: 4px; }
+  .mq-battle .mq-hud-pill { padding: 3px 9px; font-size: 12px; min-height: 28px; }
+  .mq-battle .mq-hud-give { min-height: 36px; }
+  .mq-battle .mq-bplate { width: clamp(120px, 25cqw, 190px); padding: 3px 7px; border-width: 2px; border-radius: .65rem; }
+  .mq-battle .mq-bplate-player { top: 46px; left: 8px; bottom: auto; }
+  .mq-battle .mq-bplate-name { font-size: 14px; }
+  .mq-battle .mq-bplate-lv { font-size: 11px; }
+  .mq-battle .mq-bplate .my-1 { margin-block: 2px; }
+  .mq-battle .mq-bplate .gap-1 { gap: 3px; }
+  .mq-battle .mq-bplate .rounded-full.h-2\.5 { width: 7px; height: 7px; }
+  .mq-battle .mq-fighter { top: calc(50% + 37cqh); width: min(calc(var(--ms) * var(--u)), 49cqh, 28cqw); }
+  .mq-battle .mq-fighter.is-flying { --lift: 7; }
+  .mq-battle .mq-dock {
+    position: relative; inset: auto; max-height: 47cqh; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain; gap: 4px;
+    padding: 4px max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) 8px;
+    background: linear-gradient(#0a1f56, #071741); border-top: 2px solid #1b4fb3;
+  }
+  .mq-battle .mq-dock > * { flex: none; }
+  .mq-battle .mq-dock-panel { overflow: visible; max-height: none; padding: 5px; }
+  .mq-battle .mq-dock-panel > p:first-child { margin-bottom: 3px; font-size: 11px; }
+  .mq-battle .mq-dock-panel .mq-bubble { padding: 5px 9px; border-width: 2px; }
+  .mq-battle .mq-dock-panel .mq-bubble > p { font-size: 13px; }
+  .mq-battle .mq-dock-panel .mq-bubble + .grid { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  .mq-battle .mq-dock-panel .mq-choice { min-height: 40px; padding: 4px 8px; border-width: 2px; font-size: 12px; }
+  .mq-battle .mq-dock-panel .mq-choice-key { width: 1.5rem; height: 1.5rem; }
+  .mq-battle .mq-log { min-height: 26px; padding: 3px 9px; font-size: 13px; border-width: 2px; border-radius: .6rem; }
+  .mq-battle .mq-battle-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .mq-battle .mq-bbtn { min-width: 0; min-height: 44px; padding: 4px 3px; font-size: clamp(11px, 1.8cqw, 14px); line-height: 1.15; border-radius: .65rem; }
+}
