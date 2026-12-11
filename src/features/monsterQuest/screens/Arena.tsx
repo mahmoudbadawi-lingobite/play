@@ -277,7 +277,7 @@ export function BattleScene({ initial, onExit, onRematch }: { initial: Battle; o
             <GameButton tone="ghost" className="mt-2 w-full" disabled={busy} onClick={() => void act('cancel')}>{tr('Cancel (choose another move)')}</GameButton>
           </div>
         ) : menu === 'main' ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="mq-battle-actions grid grid-cols-2 gap-2 sm:grid-cols-5">
             <GameButton tone="red" className="mq-bbtn" disabled={busy} onClick={() => void act('attack')}>{tr('⚔️ Attack')}</GameButton>
             <GameButton tone="gold" className="mq-bbtn" disabled={busy} onClick={() => void act('special')}>⭐ Special (quiz)</GameButton>
             <GameButton tone="blue" className="mq-bbtn" disabled={busy} onClick={() => void act('defend')}>🛡️ Defend</GameButton>

@@ -32,7 +32,7 @@
   #queue .slot { width: 46px; height: 46px; border-radius: 50%; background: rgba(30,20,90,.5); border: 2px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; }
   #queue .slot img { width: 100%; height: 100%; }
   #queue .slot.sel { border-color: #fff; box-shadow: 0 0 12px rgba(255,255,255,.9); transform: scale(1.12); }
-  #shieldtag { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(76,201,255,.8); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
+  #shieldtag { position: fixed; top: 99px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(76,201,255,.8); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
   #item { position: fixed; top: 74px; left: 12px; padding: 5px 11px; border-radius: 12px; background: rgba(255,90,200,.75); color: #fff; font-weight: 800; font-size: 14px; display: none; pointer-events: none; }
   #toast { position: fixed; top: 96px; left: 0; right: 0; text-align: center; color: #fff; font-weight: 900; font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity .25s; pointer-events: none; }
   #stick { display: none; position: fixed; left: 22px; bottom: 26px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.55); touch-action: none; }
@@ -93,13 +93,23 @@
   #startbtn { background: #ff5d8f; color: #fff; border: 0; border-radius: 14px; font: 800 18px system-ui, sans-serif; padding: 12px 40px; min-height: 48px; }
   #endrank { margin-bottom: 8px; min-width: 200px; } .rk { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; font-size: 15px; color: #1d1650; } .rk b { width: 34px; text-align: left; } .rk span { flex: 1; text-align: left; font-weight: 700; } .rk i { font-style: normal; font-size: 12px; color: #8a86a8; } .rk.me { background: #ece7ff; }
   #timer { display: none; position: fixed; left: 50%; top: 62px; transform: translateX(-50%); z-index: 6; background: rgba(30,20,90,.7); color: #fff; font: 800 16px system-ui, sans-serif; padding: 3px 12px; border-radius: 999px; pointer-events: none; } #timer.low { background: rgba(200,30,60,.85); }
+#timer{left:auto;right:13px;top:58px;transform:none}#toast{top:125px;font-size:18px}#top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;pointer-events:auto}
+#camera-mode{z-index:8;border:2px solid #fff;background:#392c71;color:#fff;border-radius:18px;padding:6px 9px;font:800 13px system-ui;min-height:44px;white-space:nowrap;touch-action:manipulation}
+#top-actions #finishbtn,#top-actions #reset{min-height:44px;min-width:44px;touch-action:manipulation}
+@media(max-width:520px){html.embed #arena-label{display:none}#top-actions{gap:6px}#camera-mode{font-size:12px;padding-inline:6px}}
+@media(max-width:360px){html.embed #speed{top:58px!important}html.embed #hp{top:103px!important}html.embed #shieldtag{top:132px!important}}
+@media(max-width:440px){html.embed #hud{left:8px;right:8px}html.embed #top-actions #finishbtn{padding-inline:8px}html.embed #speed{position:fixed;left:8px;top:8px;font-size:16px}html.embed #hp{left:8px;top:58px;font-size:13px}html.embed #shieldtag{left:8px;top:86px;font-size:11px}}
+#camera-mode[aria-pressed=true]{background:#286553}#selected-power{position:fixed;top:107px;left:50%;transform:translateX(-50%);color:#fff;background:#33215c;border-radius:10px;padding:3px 9px;font:700 12px system-ui;pointer-events:none;min-width:max-content}#selected-power:empty{display:none}
+#cycle-ability{display:flex;flex-direction:column;justify-content:center;gap:0;line-height:1;color:#fff;background:rgba(75,52,164,.82);font-size:36px;padding:0;touch-action:manipulation}#cycle-ability small{font:800 10px system-ui;text-transform:uppercase;letter-spacing:.05em}#cycle-ability:disabled{opacity:.47}
+#nitrobar{display:none} @media(max-height:390px){#selected-power{top:105px}}
+#startbox{box-sizing:border-box;touch-action:pan-y;overscroll-behavior:contain}
 </style>
-<link rel="modulepreload" href="./game2d.js?v=solo5"><link rel="modulepreload" href="./maps.js"><link rel="modulepreload" href="./placeholder-assets.js"><link rel="modulepreload" href="./props-asset.js"><link rel="modulepreload" href="./questions.js"><link rel="modulepreload" href="./art-floor.js"><link rel="modulepreload" href="./art-obst.js"><link rel="modulepreload" href="./art-misc.js"></head>
+<link rel="modulepreload" href="./game2d.js?v=solo-controls"><link rel="modulepreload" href="./maps.js"><link rel="modulepreload" href="./placeholder-assets.js"><link rel="modulepreload" href="./props-asset.js"><link rel="modulepreload" href="./questions.js"><link rel="modulepreload" href="./art-floor.js"><link rel="modulepreload" href="./art-obst.js"><link rel="modulepreload" href="./art-misc.js"></head>
 <body>
-<canvas id="view"></canvas>
-<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div style="display:flex;gap:8px;align-items:center"><div class="pill">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
+<canvas id="view" tabindex="-1" style="outline:none"></canvas>
+<div id="hud"><div class="pill" id="speed">0<small>km/h</small></div><div id="top-actions"><div class="pill" id="arena-label">Car Arena</div><button id="fsbtn" title="Full screen" aria-label="Full screen">&#9974;</button><button type="button" id="camera-mode" aria-pressed="false" title="Change camera height">Camera: Current</button><button id="finishbtn">Finish</button><button id="reset">Reset</button></div></div>
 <div id="nitrobar"><div id="nitro"></div></div>
-<div id="queue"></div><div id="shieldtag"></div><div id="toast"></div>
+<div id="queue" aria-label="Collected abilities"></div><div id="selected-power" role="status" aria-live="polite"></div><div id="shieldtag"></div><div id="toast"></div>
 <div id="quiz"><div id="qcard"><div id="qtop"><span>QUESTION</span><div id="qtrack"><div id="qbar"></div></div></div><div id="qtext" dir="auto"></div><img id="qimg" alt="" hidden><div id="qopts"></div><div id="qmsg"></div></div></div>
 <div id="hp"></div><div id="timer"></div>
 <div id="startcard"><div id="startbox"><div id="starttl">Choose your car</div><div id="cardots"></div><div id="mapttl">Arena</div><div id="mapdots"></div><button id="startbtn">Start</button></div></div>
@@ -108,8 +118,8 @@
 <div id="banner"></div>
 <div id="fps"></div>
 <div id="stick"><div id="knob"></div></div>
-<div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><div class="btn act bst" data-k="boost">&#9889;</div><div class="btn act drf" data-k="hand">&#8765;</div><div class="btn act rev" id="revbtn" data-k="rev">R</div></div>
-<div id="hint">Arrow keys or WASD: the car goes where you point &middot; Shift = boost &middot; F = fire item &middot; Q = reverse &middot; R = reset</div>
+<div id="acts"><div class="btn act fire" id="firebtn" data-k="fire">&#9733;</div><button type="button" class="btn act bst" id="cycle-ability" aria-label="Next ability" disabled><span aria-hidden="true">↻</span><small>Next</small></button><div class="btn act drf" data-k="hand">&#8765;</div><div class="btn act rev" id="revbtn" data-k="rev">R</div></div>
+<div id="hint">Arrow keys or WASD: the car goes where you point &middot; Ctrl = next ability &middot; Space = use selected ability &middot; Shift = handbrake &middot; C = camera &middot; Q = reverse &middot; R = reset</div>
 
 <div id="caload" style="position:fixed;inset:0;z-index:99;background:#1b1446;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:700 18px system-ui,sans-serif;text-align:center;padding:24px"><div id="camsg">Loading Car Arena...</div><div id="caerr" style="font:500 13px system-ui,sans-serif;opacity:.8;max-width:90%;word-break:break-word"></div><button id="caretry" style="display:none;background:#ff5d8f;color:#fff;border:0;border-radius:14px;font:800 18px system-ui,sans-serif;padding:12px 32px;min-height:48px">Tap to retry</button></div>
 <script>
@@ -121,6 +131,6 @@
   setTimeout(function () { fail('still loading after 25 s (slow connection?)'); }, 25000);
 })();
 </script>
-<script type="module" src="./game2d.js?v=solo5"></script>
+<script type="module" src="./game2d.js?v=solo-controls"></script>
 </body>
 </html>
