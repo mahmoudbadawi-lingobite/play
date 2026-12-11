@@ -9,11 +9,14 @@ import { tr } from '../../../i18n/tr';
  */
 export function CarArenaGame({ items, allItems, maxQuestions, onFinish }: GameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const finishRef = useRef(onFinish);
   finishRef.current = onFinish;
   const sent = useRef(false);
   const timer = useRef<number | undefined>(undefined);
-  const [full, setFull] = useState(false);
+  const [nativeFull, setNativeFull] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const full = nativeFull || fallback;
   const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
   useEffect(() => {
@@ -45,30 +48,56 @@ export function CarArenaGame({ items, allItems, maxQuestions, onFinish }: GamePr
   }, []);
 
   useEffect(() => {
+    const doc = document as Document & { webkitFullscreenElement?: Element };
+    const sync = () => { const active = (doc.fullscreenElement ?? doc.webkitFullscreenElement) === shell.current; setNativeFull(active); if (active) setFallback(false); };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => { document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); };
+  }, []);
+
+  useEffect(() => {
     if (!full) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFallback(false); };
     window.addEventListener('keydown', onKey);
     document.documentElement.classList.add('game-fs');
     return () => { window.removeEventListener('keydown', onKey); document.documentElement.classList.remove('game-fs'); };
   }, [full]);
 
+  const toggleFull = async () => {
+    const node = shell.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!node) return;
+    if (fallback) { setFallback(false); return; }
+    const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    if ((doc.fullscreenElement ?? doc.webkitFullscreenElement) === node) {
+      try { if (doc.exitFullscreen) await doc.exitFullscreen(); else doc.webkitExitFullscreen?.(); } catch { /* browser stayed in fullscreen */ }
+      return;
+    }
+    try {
+      if (node.requestFullscreen) { await node.requestFullscreen({ navigationUI: 'hide' }); return; }
+      if (node.webkitRequestFullscreen) { node.webkitRequestFullscreen(); if (doc.webkitFullscreenElement === node) return; }
+    } catch { /* blocked in some browsers and embedded webviews */ }
+    setFallback(true);
+  };
+
   return (
-    <div className={full ? 'fixed inset-0 z-[100] bg-black' : 'relative overflow-hidden rounded-2xl border border-border bg-black'} style={full ? undefined : { height: 'min(70vh, 560px)' }}>
+    <div ref={shell} className={full ? 'fixed inset-0 z-[100] bg-black' : 'relative overflow-hidden rounded-2xl border border-border bg-black'} style={full ? undefined : { height: 'min(70vh, 560px)' }}>
       <iframe
         ref={frame}
         title="Car Arena"
-        src={`${base}/car-arena/index.html?embed=1`}
+        src={`${base}/car-arena/index.html?embed=1&v=solo5`}
         className="h-full w-full border-0"
         allow="fullscreen; autoplay"
       />
       <button
         type="button"
-        onClick={() => setFull((v) => !v)}
-        className="absolute bottom-2 left-2 z-10 rounded-full bg-black/55 px-3 py-1.5 text-sm font-semibold text-white"
+        onClick={() => void toggleFull()}
+        aria-pressed={full}
+        className="absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1.5 text-sm font-semibold text-white"
         aria-label={full ? tr('Exit full screen') : tr('Full screen')}
       >
         {full ? `✕ ${tr('Exit full screen')}` : `⛶ ${tr('Full screen')}`}
       </button>
+      {fallback && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-10 w-max -translate-x-1/2 max-w-[19rem] rounded-lg bg-black/80 px-3 py-2 text-xs text-white" dir="auto">{document.documentElement.lang === 'ar' ? 'اللعبة هتملى الصفحة بس في المتصفح ده. جرّب تفتحها في Chrome.' : 'Fills the page only in this browser. Try opening it in Chrome.'}</p>}
     </div>
   );
 }
