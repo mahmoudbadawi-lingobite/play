@@ -7,6 +7,8 @@ import { useMq } from '../context';
 import { QuestionView, formatCorrectAnswer } from '../QuestionView';
 import { sfx } from '../sound';
 import { ArenaStage } from '../scene/ArenaStage';
+import { BATTLE_ART_STYLE, BattleAttackArt, battleFighterFrame, useAttackProgress, battleArt, battleMoveFor, cueDuration, cueImpact, prepareBattleArt, type AttackCue } from '../scene/2-ReviewedBattle';
+import { spriteFacing } from '../world/monsterSprites';
 import { STAND, isFlying } from '../scene/arenas';
 import { banner, ui, zoneBanner } from '../uiAssets';
 import { Bar, ConfirmDialog, GameButton, Panel, TypeBadge } from '../ui';
@@ -100,15 +102,26 @@ function MenuPanel({ icon, title, children }: { icon: string; title: string; chi
  * One monster on the battlefield. Both fighters stand on the same ground line and face each other (the left one looks right,
  * the right one looks left). Flying monsters hover above that line, with their shadow left on the ground.
  */
-function Fighter({ side, mon, sp, attacking, hit, pops }: { side: 'player' | 'opp'; mon: BMon; sp: Species; attacking: boolean; hit: boolean; pops: ReactNode }) {
+function Fighter({ side, mon, sp, attacking, hit, pops, cue, progress }: { side: 'player' | 'opp'; mon: BMon; sp: Species; attacking: boolean; hit: boolean; pops: ReactNode; cue: AttackCue | null; progress: number }) {
   const flying = isFlying(sp.id, sp.sprite_url);
+  const name = battleMoveFor(sp.id, sp.sprite_url);
+  const face = side === 'player' ? 'right' : 'left';
+  const {attack, shock, motion} = battleFighterFrame(cue, side, progress);
+  const flip = sp.sprite_url ? spriteFacing(sp.sprite_url) !== face : face === 'right';
+  const reaction = ['slimo','cacty','flora','stormy'].includes(name);
+  const tint = shock && name ? `brightness(${1-shock*(reaction ? .52:.78)}) saturate(${1-shock*(reaction ? .28:.66)})` : undefined;
+
   const style = { '--ms': STAND.size, '--dx': STAND.dx, '--gy': STAND.ground, '--fly': STAND.fly, '--lunge': STAND.lunge } as CSSProperties;
   return (
     <div className={`mq-fighter mq-fighter-${side} ${flying ? 'is-flying' : ''} ${mon.fainted ? 'is-gone' : ''}`} style={style}>
-      <span className="mq-fighter-shadow" />
+      <span className="mq-fighter-shadow" style={attack ? { transform:`translate(calc(-50% + ${attack.shadow}%), -50%)` } : undefined} />
       <div className="mq-fighter-lift">
-        <div className={`mq-fighter-body ${attacking ? 'is-attacking' : ''} ${hit ? 'is-hit' : ''} ${mon.fainted ? 'is-fainted' : ''}`}>
-          <MonsterArt spec={sp.art} spriteUrl={sp.sprite_url} size={200} anim="none" face={side === 'player' ? 'right' : 'left'} />
+        <div className={`mq-fighter-body ${attacking && !attack ? 'is-attacking' : ''} ${hit && !cue ? 'is-hit' : ''} ${mon.fainted ? 'is-fainted' : ''}`} style={motion}>
+          <span className="mq-battle-idle-art" style={{ filter:tint, opacity:attack?.pose ? 0 : 1 }}><MonsterArt spec={sp.art} spriteUrl={sp.sprite_url} size={200} anim={cue?'none':'idle'} face={face} /></span>
+          {attack?.pose && <img className="mq-battle-pose" alt="" src={battleArt(attack.pose)} style={{ transform:(name==='unicorny' ? !flip : flip)?'scaleX(-1)':undefined }} />}
+          {attack && name==='puffy' && <i className="mq-battle-mouth" style={{left:flip?'43.8%':'56.2%'}} />}
+          {shock>0 && name && <img className="mq-battle-shock" alt="" src={battleArt(`shock-${name}`)} style={{ opacity:shock, transform:flip?'scaleX(-1)':undefined }} />}
+
           <div className="mq-pops">{pops}</div>
         </div>
       </div>
@@ -125,6 +138,9 @@ export function BattleScene({ initial, onExit, onRematch }: { initial: Battle; o
   const [battle, setBattle] = useState<Battle>(initial);
   const [shown, setShown] = useState<Shown>(fromBattle(initial));
   const [fx, setFx] = useState<Fx>({ attacker: null, hit: null });
+  const [cue,setCue] = useState<AttackCue | null>(null);
+  const progress = useAttackProgress(cue);
+  const cueId = useRef(0);
   const [log, setLog] = useState(`${initial.opp_name} wants to battle!`);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -137,6 +153,19 @@ export function BattleScene({ initial, onExit, onRematch }: { initial: Battle; o
 
   const pm = shown.player[shown.pa], om = shown.opp[shown.oa];
   const psp = pm && mq.speciesById.get(pm.species_id), osp = om && mq.speciesById.get(om.species_id);
+  const [artReady,setArtReady] = useState(false);
+  useEffect(() => { let alive=true; void prepareBattleArt().then(ready=>{if(alive)setArtReady(ready);}); return ()=>{alive=false;}; },[]);
+  useEffect(() => {
+    if(!artReady) return;
+    for(const sp of [psp, osp]) {
+      if(!sp) continue;
+      const key=battleMoveFor(sp.id,sp.sprite_url);
+      if(!key) continue;
+      for(const asset of (key==='crabby'?['pose-crabby-0','pose-crabby-1',`shock-${key}`]:[`pose-${key}`,`shock-${key}`])) {
+        const img=new Image(); img.src=battleArt(asset);
+      }
+    }
+  },[artReady,psp,osp]);
   const potions = useMemo(() => mq.items.filter((i) => i.kind === 'potion' && (mq.state.inventory[i.key] ?? 0) > 0), [mq.items, mq.state.inventory]);
 
   const pop = (side: 'player' | 'opp', text: string, tone: string) => {
@@ -147,21 +176,28 @@ export function BattleScene({ initial, onExit, onRematch }: { initial: Battle; o
     setShown((s) => { const arr = (side === 'player' ? s.player : s.opp).map((m, i) => (i === idx ? { ...m, hp, fainted: fainted ?? m.fainted } : m)); return side === 'player' ? { ...s, player: arr } : { ...s, opp: arr }; });
 
   const play = async (events: BEvent[]) => {
+    const slots = { player: shown.pa, opp: shown.oa };
     for (const e of events) {
       setLog(e.text);
       if (e.kind === 'quiz') { setQuizNote(e); if (e.correct) sfx.correct(); else sfx.wrong(); await wait(1400); setQuizNote(null); continue; }
       if (e.kind === 'attack' || e.kind === 'special') {
-        setFx({ attacker: e.side, hit: null }); sfx.throw(); await wait(380);
+        const attacker = shown[e.side][slots[e.side]];
+        const species = attacker && mq.speciesById.get(attacker.species_id);
+        const name = artReady && species && battleMoveFor(species.id,species.sprite_url);
+        const duration = name ? cueDuration(name) : 1130;
+        const impact = name ? Math.round(duration * cueImpact(name)) : 380;
+        if (name) setCue({side:e.side,target:e.target ?? (e.side==='player'?'opp':'player'),move:name,started:performance.now(),tick:++cueId.current});
+        setFx({ attacker: e.side, hit: null }); sfx.throw(); await wait(impact);
         setFx({ attacker: null, hit: e.target ?? null }); sfx.wobble();
         if (e.target != null && e.idx != null && e.hp_after != null) setHp(e.target, e.idx, e.hp_after);
         pop(e.target ?? 'opp', `-${e.dmg}${e.crit ? '!' : ''}`, e.eff === 'super' ? '#fb923c' : e.eff === 'weak' ? '#93c5fd' : '#fff');
         if (e.crit) setLog(`${e.text} A critical hit!`); else if (e.eff === 'super') setLog(`${e.text} It's super effective!`); else if (e.eff === 'weak') setLog(`${e.text} It's not very effective…`);
-        await wait(750); setFx({ attacker: null, hit: null });
+        await wait(duration-impact); setCue(null); setFx({ attacker: null, hit: null });
       } else if (e.kind === 'faint') {
         if (e.target && e.idx != null) setHp(e.target, e.idx, 0, true);
         sfx.escape(); await wait(900);
       } else if (e.kind === 'info' || e.kind === 'switch') {
-        if (e.target && e.idx != null) setShown((s) => (e.target === 'player' ? { ...s, pa: e.idx! } : { ...s, oa: e.idx! }));
+        if (e.target && e.idx != null) { slots[e.target]=e.idx; setShown((s) => (e.target === 'player' ? { ...s, pa: e.idx! } : { ...s, oa: e.idx! })); }
         sfx.encounter(); await wait(800);
       } else if (e.kind === 'item') {
         if (e.target && e.idx != null && e.hp_after != null) setHp(e.target, e.idx, e.hp_after);
@@ -200,8 +236,10 @@ export function BattleScene({ initial, onExit, onRematch }: { initial: Battle; o
     <div className="mq-arena mq-battle" role="region" aria-label={tr('Battle')}>
       <div className="mq-view">
       <ArenaStage zone={battle.zone_id}>
-        {om && osp && <Fighter side="opp" mon={om} sp={osp} attacking={fx.attacker === 'opp'} hit={fx.hit === 'opp'} pops={popsFor('opp')} />}
-        {pm && psp && <Fighter side="player" mon={pm} sp={psp} attacking={fx.attacker === 'player'} hit={fx.hit === 'player'} pops={popsFor('player')} />}
+        {om && osp && <Fighter side="opp" mon={om} sp={osp} attacking={fx.attacker === 'opp'} hit={fx.hit === 'opp'} pops={popsFor('opp')} cue={cue} progress={progress} />}
+        {pm && psp && <Fighter side="player" mon={pm} sp={psp} attacking={fx.attacker === 'player'} hit={fx.hit === 'player'} pops={popsFor('player')} cue={cue} progress={progress} />}
+        <style>{BATTLE_ART_STYLE}</style>
+        <BattleAttackArt cue={cue} progress={progress} />
       </ArenaStage>
 
         <div className="mq-hud-head">
