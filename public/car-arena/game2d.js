@@ -1,10 +1,17 @@
 import { PLACEHOLDERS } from './placeholder-assets.js';
 import { OBST as OBST_OLD, CAR } from './props-asset.js';
 import { MAPS, MAPS_OLD } from './maps.js';
+import { MAPS as MULTIPLAYER_MAPS } from './mp/maps.js';
 const imp = async (p) => { let e; for (let i = 0; i < 3; i++) { try { return await import(i ? p + '?r=' + i + Date.now() : p); } catch (err) { e = err; await new Promise((r) => setTimeout(r, 600 * (i + 1))); } } throw e; };
 /* art set: new (default) or the previous art with ?art=old, for comparison. Only the chosen set is downloaded. */
 const OLD = new URLSearchParams(location.search).get('art') === 'old';
-const MAPS_USE = OLD ? MAPS_OLD : MAPS;
+// Share the released map definitions and art without loading the online game or lobby.
+const EXTRA_MAPS = {
+  chocolate: { ...MULTIPLAYER_MAPS.chocolate, obstacleModule: '30-art-obst-ch.js', obstacleExport: 'OBST_CHOC' },
+  icecream: { ...MULTIPLAYER_MAPS.icecream, obstacleModule: '31-art-obst-ic.js', obstacleExport: 'OBST_IC' },
+  bubblegum: { ...MULTIPLAYER_MAPS.bubblegum, obstacleModule: '29-art-obst-bg.js', obstacleExport: 'OBST_BG' },
+};
+const MAPS_USE = OLD ? MAPS_OLD : { ...MAPS, ...EXTRA_MAPS };
 let FLOOR = OLD ? (await import('./floor-asset.js')).FLOOR : (await imp('./art-floor.js')).FLOOR;
 const OBST = OLD ? OBST_OLD : (await imp('./art-obst.js')).OBST;
 const NEWART = OLD ? null : await imp('./art-misc.js');
@@ -51,14 +58,15 @@ const PADS = [];
 const QS = new URLSearchParams(location.search);
 let MAP_SAVED = ''; try { MAP_SAVED = localStorage.getItem('ca-map') || ''; } catch (e) { /* storage blocked */ }
 const MAP_IDS = Object.keys(MAPS_USE);
-const MAP_ID = MAPS_USE[QS.get('map')] ? QS.get('map') : (QS.get('embed') === '1' || QS.get('combat') === '1') ? (MAP_SAVED === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : MAPS_USE[MAP_SAVED] ? MAP_SAVED : 'candy') : 'candy', MAP = MAPS_USE[MAP_ID];
+const MAP_ID = MAP_IDS.includes(QS.get('map')) ? QS.get('map') : (QS.get('embed') === '1' || QS.get('combat') === '1') ? (MAP_SAVED === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : MAP_IDS.includes(MAP_SAVED) ? MAP_SAVED : 'candy') : 'candy', MAP = MAPS_USE[MAP_ID];
 const FULL_OBST = new URLSearchParams(location.search).get('obst') === 'full';
-if (!OLD && MAP.obstFile) Object.assign(OBST, (await imp('./' + MAP.obstFile)).OBST_BERRY);   // map-specific obstacle art, downloaded only for that map
+if (!OLD && MAP.obstFile) Object.assign(OBST, (await imp('./' + MAP.obstFile)).OBST_BERRY);
+if (!OLD && MAP.obstacleModule) Object.assign(OBST, (await imp('./mp/' + MAP.obstacleModule))[MAP.obstacleExport]);   // map-specific obstacle art, downloaded only for that map
 for (const p of (FULL_OBST || !MAP.propsLite) ? MAP.props : MAP.propsLite) addProp(...p);
 for (const [x, y] of MAP.pads) PADS.push({ x: W2(x), z: W2(y), t: 0 });
 const DEFAULT_LOOK = MAP.look;
 // A map can bring its own floor art (and its own measured wall box, in floor pixels). Only that map downloads it.
-if (!OLD && MAP.floorFile) { FLOOR = (await imp('./' + MAP.floorFile)).FLOOR; }
+if (!OLD && MAP.floorFile) { FLOOR = (await imp((Object.prototype.hasOwnProperty.call(EXTRA_MAPS,MAP_ID) ? './mp/' : './') + MAP.floorFile.replace(/^\.\//, ''))).FLOOR; }
 if (!OLD && MAP.wall) { const w = MAP.wall; Object.assign(WALL, { cx: W2(w.cx), cz: W2(w.cz), hx: w.hx * MPP, hz: w.hz * MPP, r: (w.r ?? 30) * MPP }); }
 const START_Z = 19.0;
 const ARENA = 46;             // half-size of the arena in metres (floor art covers 92 x 92 m)
@@ -686,9 +694,9 @@ loadAll().then((img) => {
     const css = ['#19c6c6', '#3a78f2', '#e63946', '#ff8c1a', '#ffd23f', '#9b59d6'];
     PALETTE.forEach((p, i) => { const d = document.createElement('button'); d.className = 'cdot'; d.style.background = css[i]; d.setAttribute('aria-label', p.n); d.onclick = () => sel(i); dots.appendChild(d); });
     const mrow = document.getElementById('mapdots'); mrow.innerHTML = '';
-    const mopts = [...MAP_IDS.map((id) => ({ id, n: id === 'candy' ? 'Candy' : 'Strawberry' })), { id: 'random', n: 'Random' }], cur = MAPS_USE[MAP_SAVED] || MAP_SAVED === 'random' ? MAP_SAVED : 'candy';
+    const mopts = [...MAP_IDS.map((id) => ({ id, n: MAPS_USE[id].name })), { id: 'random', n: 'Random' }], cur = QS.get('pick') === 'random' || (!QS.has('map') && MAP_SAVED === 'random') ? 'random' : MAP_ID;
     mopts.forEach((o) => { const b = document.createElement('button'); b.className = 'mchip m-' + o.id + (o.id === cur ? ' on' : ''); b.textContent = o.n;
-      b.onclick = () => { if (o.id === cur && o.id !== 'random') return; try { localStorage.setItem('ca-map', o.id); } catch (e) { /* storage blocked */ } location.reload(); }; mrow.appendChild(b); });
+      b.onclick = () => { if (o.id === cur && o.id !== 'random') return; try { localStorage.setItem('ca-map', o.id); } catch (e) { /* storage blocked */ } const next = new URL(location.href); next.searchParams.set('pick', o.id); next.searchParams.set('map', o.id === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : o.id); location.replace(next.href); }; mrow.appendChild(b); });
     sel(pick); document.getElementById('startcard').style.display = 'flex';
     document.getElementById('startbtn').onclick = () => { document.getElementById('startcard').style.display = 'none'; game.hold = false; game.last = performance.now(); game.acc = 0; };
   }
