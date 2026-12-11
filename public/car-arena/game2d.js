@@ -26,7 +26,7 @@ import { Questions, fromItems } from './questions.js';
 const CONFIG = {
   bots: 3, queueMax: 3, padRespawn: 5,
   questionTimerSec: 15, graceAfterAnswerSec: 2,          // used by the question phase (not built yet)
-  cycle: ['jelly', 'sticky', 'boost', 'freeze', 'shield'], // which item each pickup gives, in order (per player)
+  abilityPool: ['jelly', 'sticky', 'boost', 'freeze', 'shield'], // each earned orb rolls one ability
   weapons: {
     jelly:  { name: 'Jelly cannon', kind: 'shot', color: '#ff7ad9', glow: '#ff4de1', speed: 52, life: 1.5, spin: 1.5, slow: 3.5 },
     freeze: { name: 'Ice cream', kind: 'shot', color: '#9be8ff', glow: '#5cc8ff', speed: 46, life: 1.6, freeze: 1.8 },
@@ -96,8 +96,8 @@ if (SPLIT) document.body.classList.add('split');
 const keys = { left: false, right: false, gas: false, brake: false, hand: false, boost: false, fire: false };
 
 /* ---------- input ---------- */
-const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ShiftLeft: 'boost', ShiftRight: 'boost', KeyF: 'fire', KeyE: 'fire', Enter: 'fire' };
-addEventListener('keydown', (e) => { if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ShiftLeft: 'hand', ShiftRight: 'hand' };
+addEventListener('keydown', (e) => { if (e.target?.closest?.('button,input,select,textarea,[contenteditable]')) return; if (e.code==='ControlLeft' || e.code==='ControlRight' || e.code==='Space') { if (!game || game.hold || game.quiz || game.over || game.myOut) return; e.preventDefault(); if (!e.repeat && !e.altKey && !e.metaKey) { if(e.code==='Space') { if(!e.ctrlKey) game.fire(); } else game.cycleAbility(); } return; } if(e.ctrlKey || e.metaKey || e.altKey) return; if (!e.repeat&&e.code==='KeyC') {game?.toggleCamera();e.preventDefault();return;} if (e.code === 'KeyQ') { reverse = !reverse; const rb = document.getElementById('revbtn'); if (rb) rb.classList.toggle('on', reverse); } if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); } if (e.code === 'KeyR') game.reset(); });
 addEventListener('keyup', (e) => { if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = false; e.preventDefault(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || params.has('touch')) document.body.classList.add('touch');
@@ -112,6 +112,7 @@ const padState = new Map();
 let reverse = false;
 document.querySelectorAll('.btn').forEach((btn) => {
   const k = btn.dataset.k;
+  if (!k) return;
   if (k === 'rev') { btn.addEventListener('pointerdown', (e) => { e.preventDefault(); reverse = !reverse; btn.classList.toggle('on', reverse); }); return; }
   const down = (e) => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} padState.set(e.pointerId, k); keys[k] = true; btn.classList.add('on'); };
   const up = (e) => { if (padState.get(e.pointerId) === k) { padState.delete(e.pointerId); keys[k] = [...padState.values()].includes(k); btn.classList.toggle('on', keys[k]); } };
@@ -214,17 +215,31 @@ class Game {
     this.floorOrig = img.floor; this.setLook(params.get('floor') || DEFAULT_LOOK); this.botImgs = [150, 100, -70].map((d) => tintCar(img.car, d)); this.grass = makeGrass();
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
     this.st = { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 };
-    this.cam = { x: 0, z: START_Z }; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.queue = []; this.sel = 0; this.pickups = 0; this._fp = false; this.dprCap = 2; this.acc = 0; this.pp = null; this._qsig = ''; this.slowN = 0; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [[-24, 6, 1], [24, -8, 2], [30, -22, 3.5]].slice(0, CONFIG.bots).map(([bx, bz, bh], i) => ({ x: bx, z: bz, h: bh, freeze: 0, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0, hp: HP_MAX, out: false, outAt: 0, atT: 2.5 + i * 1.2, lh: 0, pts: 0, dmg: 0, deaths: 0, rT: 0, inv: 0, hitCd: 0, name: 'Rival ' + (i + 1) })); this.bots.forEach((b) => this.pickWp(b)); this.hp = HP_MAX; this.pts = 0; this.dmg = 0; this.deaths = 0; this.rT = 0; this.inv = 0; this.lhMe = 0; this.timeLeft = GAME_SEC; this.timeUp = false; this.hitCd = 0; this.bshots = []; this.myOut = false; this.myOutAt = 0; this.finishT = 0; this.over = false; this.hold = COMBAT; this.carImg = null; this.hitPt = null; this.shake = 0; this.t0 = performance.now();
+    this.cam = { x: 0, z: START_Z }; this.cameraMode = 'current'; this.dust = []; this.sparks = []; this.rings = []; this._sh = new Map(); this.skids = []; this.nitro = 1; this.boostK = 0; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.oilDir = 1; this.queue = []; this.sel = 0; this.pickups = 0; this._fp = false; this.dprCap = 2; this.acc = 0; this.pp = null; this._qsig = ''; this.slowN = 0; this.shots = []; this.oils = []; this.padInfo = null; this.bots = [[-24, 6, 1], [24, -8, 2], [30, -22, 3.5]].slice(0, CONFIG.bots).map(([bx, bz, bh], i) => ({ x: bx, z: bz, h: bh, freeze: 0, vx: 0, vz: 0, spin: 0, slow: 0, dir: 1, img: this.botImgs[i], wp: null, wpT: 0, stuck: 0, hp: HP_MAX, out: false, outAt: 0, atT: 2.5 + i * 1.2, lh: 0, pts: 0, dmg: 0, deaths: 0, rT: 0, inv: 0, hitCd: 0, name: 'Rival ' + (i + 1) })); this.bots.forEach((b) => this.pickWp(b)); this.hp = HP_MAX; this.pts = 0; this.dmg = 0; this.deaths = 0; this.rT = 0; this.inv = 0; this.lhMe = 0; this.timeLeft = GAME_SEC; this.timeUp = false; this.hitCd = 0; this.bshots = []; this.myOut = false; this.myOutAt = 0; this.finishT = 0; this.over = false; this.hold = COMBAT; this.carImg = null; this.hitPt = null; this.shake = 0; this.t0 = performance.now();
     const O = (type, x, z, r, extra = {}) => ({ type, x, z, r, wob: 0, ...extra });
     this.obs = []; this.quiz = null; this.stats = { asked: 0, right: 0 }; this.questions = new Questions(); this.limit = 0; if (QUIZ && !EMBED) this.questions.loadLive();
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
   reset() { this.stats = { asked: 0, right: 0 }; Object.assign(this.st, { x: 0, z: START_Z, h: Math.PI, vx: 0, vz: 0, yaw: 0, steer: 0 }); this.cam.x = 0; this.cam.z = START_Z; this.shield = 0; this.nitroBoost = 0; this.oilT = 0; this.queue = []; this.sel = 0; this.pickups = 0; for (const b of this.bots) { b.freeze = 0; b.spin = 0; b.slow = 0; b.hp = HP_MAX; b.out = false; b.outAt = 0; b.hitCd = 0; b.lh = 0; b.pts = 0; b.dmg = 0; b.deaths = 0; b.rT = 0; b.inv = 0; } this.pts = 0; this.deaths = 0; this.rT = 0; this.inv = 0; this.hp = HP_MAX; this.lhMe = 0; this.timeLeft = GAME_SEC; this.timeUp = false; this.hitCd = 0; this.bshots = []; this.myOut = false; this.finishT = 0; this.over = false; { const ec = document.getElementById('endcard'); if (ec) ec.style.display = 'none'; } this.shots = []; this.oils = []; this.rings = []; for (const o of this.obs) o.wob = 0; }
+  toggleCamera() {
+    this.cameraMode = this.cameraMode === 'current' ? 'farther' : 'current';
+    this.syncCamera(); this.resize(); this.draw(.016);
+  }
+  syncCamera() {
+    const b=document.getElementById('camera-mode');
+    b.textContent=this.cameraMode==='current'?'Camera: Current':'Camera: Farther';
+    b.setAttribute('aria-pressed',String(this.cameraMode==='farther'));
+  }
+  cycleAbility() {
+    if (this.over || this.hold || this.quiz || this.queue.length < 2) return;
+    this.sel=(this.sel+1)%this.queue.length;
+  }
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, this.dprCap || 2), W = innerWidth, H = innerHeight;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.W = W; this.H = H; this.dpr = dpr;
     this.S = Math.max(8, Math.min(W / 24, H / 20) * (W < 600 ? 1.25 : 0.95));    // screen pixels per metre
+    if (this.cameraMode==='farther') this.S *= .68;
     if (params.has('overview')) this.S = Math.min(W, H) / (FLOOR_M * 1.02);
     this.grassPat = this.g.createPattern(this.grass, 'repeat');
   }
@@ -306,7 +321,7 @@ class Game {
   /* items: the queue holds item ids in collection order; fire uses the selected one (default: first collected) */
   grant() {   // hook: the question phase will call this only after a correct answer
     if (this.queue.length >= CONFIG.queueMax) return false;
-    const id = CONFIG.cycle[this.pickups++ % CONFIG.cycle.length]; this.queue.push(id); this.toast(CONFIG.weapons[id].name + '!'); return true;
+    const id = CONFIG.abilityPool[Math.floor(Math.random()*CONFIG.abilityPool.length)]; this.queue.push(id); this.toast(CONFIG.weapons[id].name + '!'); return true;
   }
   /* ---- combat: 3 hit points each; a shot or a hard crash takes 1, a correct answer repairs 1, the shield blocks. Last car standing wins. ---- */
   hurtBot(b, by) {
@@ -338,7 +353,7 @@ class Game {
     else if (w.kind === 'trap') { this.oils.push({ id, x: st.x - fx * CAR_R * 2.2, z: st.z - fz * CAR_R * 2.2, r: w.r, life: w.life, grace: w.grace }); this.splat(st.x - fx * CAR_R * 2, st.z - fz * CAR_R * 2, 'rgb(120,70,35)', 8); }
     else if (id === 'shield') this.shield = w.shield;
     else if (id === 'boost') { this.nitro = 1; this.nitroBoost = w.nitro; }
-    this.queue.splice(Math.min(this.sel, this.queue.length - 1), 1); this.sel = 0;
+    this.queue.splice(Math.min(this.sel, this.queue.length - 1), 1); this.sel = this.queue.length ? this.sel % this.queue.length : 0;
   }
   /* power-ups, bots, shots, oil: everything that is not the player's own driving */
   world(st, dt, hit) {
@@ -641,6 +656,7 @@ class Game {
       { const tm = document.getElementById('timer'); if (tm && COMBAT) { const s = Math.ceil(this.timeLeft), t = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (tm.textContent !== t) tm.textContent = t; tm.style.display = 'block'; tm.classList.toggle('low', s <= 20); }
       const hpEl = document.getElementById('hp'); if (hpEl && COMBAT) { const t = '\u2665'.repeat(Math.max(0, this.hp)) + '\u2661'.repeat(HP_MAX - Math.max(0, this.hp)); if (hpEl.textContent !== t + ' ' + this.pts + ' hits') hpEl.textContent = t + ' ' + this.pts + ' hits'; hpEl.style.display = 'block'; } }
       const sh = document.getElementById('shieldtag'); if (sh) { const t = this.shield > 0 ? 'Shield ' + this.shield.toFixed(0) + 's' : ''; if (sh.textContent !== t) sh.textContent = t; sh.style.display = t ? 'block' : 'none'; } }
+    const selected = document.getElementById('selected-power'), id=this.queue[this.sel]; const text=id ? CONFIG.weapons[id].name : ''; if (selected.textContent!==text) selected.textContent=text; document.getElementById('cycle-ability').disabled=this.queue.length<2;
     const fb = document.getElementById('firebtn'); if (fb) fb.style.opacity = this.queue.length ? 1 : 0.5;
     document.getElementById('speed').firstChild.nodeValue = Math.round(Math.hypot(st.vx, st.vz) * 3.6); const nb = document.getElementById('nitro'); if (nb) nb.style.width = (this.nitro * 100).toFixed(0) + '%';
   }
@@ -675,7 +691,8 @@ class Game {
 let game;
 loadAll().then((img) => {
   window.__caReady = true; const cl = document.getElementById('caload'); if (cl) cl.remove();
-  game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys; window.__pads = PADS; window.__cols = COLS;
+  game = new Game(document.getElementById('view'), img); window.__game = game; window.__keys = keys; window.__pads = PADS; window.__cols = COLS; game.syncCamera();
+  document.getElementById('camera-mode').addEventListener('click',(e)=>{game.toggleCamera();if(e.detail && !document.body.classList.contains('touch'))document.getElementById('view').focus({preventScroll:true});}); document.getElementById('cycle-ability').addEventListener('click',()=>game.cycleAbility());
   if (EMBED) {
     document.documentElement.classList.add('embed');
     window.addEventListener('message', (ev) => {
@@ -698,7 +715,7 @@ loadAll().then((img) => {
     mopts.forEach((o) => { const b = document.createElement('button'); b.className = 'mchip m-' + o.id + (o.id === cur ? ' on' : ''); b.textContent = o.n;
       b.onclick = () => { if (o.id === cur && o.id !== 'random') return; try { localStorage.setItem('ca-map', o.id); } catch (e) { /* storage blocked */ } const next = new URL(location.href); next.searchParams.set('pick', o.id); next.searchParams.set('map', o.id === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : o.id); location.replace(next.href); }; mrow.appendChild(b); });
     sel(pick); document.getElementById('startcard').style.display = 'flex';
-    document.getElementById('startbtn').onclick = () => { document.getElementById('startcard').style.display = 'none'; game.hold = false; game.last = performance.now(); game.acc = 0; };
+    document.getElementById('startbtn').onclick = () => { document.getElementById('startcard').style.display = 'none'; game.hold = false; document.getElementById('view').focus({preventScroll:true}); game.last = performance.now(); game.acc = 0; };
   }
   if (params.has('demo')) {
     const t0 = performance.now();
