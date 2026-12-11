@@ -80,23 +80,17 @@ export function CarArenaGame({ items, allItems, maxQuestions, onFinish }: GamePr
   };
 
   return (
-    <div ref={shell} className={full ? 'fixed inset-0 z-[100] bg-black' : 'relative overflow-hidden rounded-2xl border border-border bg-black'} style={full ? undefined : { height: 'min(70vh, 560px)' }}>
-      <iframe
-        ref={frame}
-        title="Car Arena"
-        src={`${base}/car-arena/index.html?embed=1&v=solo5`}
-        className="h-full w-full border-0"
-        allow="fullscreen; autoplay"
-      />
-      <button
-        type="button"
-        onClick={() => void toggleFull()}
-        aria-pressed={full}
-        className="absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/55 px-3 py-1.5 text-sm font-semibold text-white"
-        aria-label={full ? tr('Exit full screen') : tr('Full screen')}
-      >
-        {full ? `✕ ${tr('Exit full screen')}` : `⛶ ${tr('Full screen')}`}
-      </button>
+    <div ref={shell} className={full ? 'fixed inset-0 z-[100] flex flex-col bg-black' : 'relative flex flex-col overflow-hidden rounded-2xl border border-border bg-black'} style={full ? undefined : { height: 'min(70vh, 560px)' }}>
+      <div className="flex shrink-0 items-center justify-between gap-2 bg-[#2a2057] px-3 py-1 text-sm font-bold text-white">
+        <span>Car Arena</span>
+        <button type="button" onClick={() => void toggleFull()} aria-pressed={full}
+          className="min-h-11 shrink-0 whitespace-nowrap rounded-lg bg-white px-3 text-[#29215e]"
+          aria-label={full ? tr('Exit full screen') : tr('Full screen')}>
+          {full ? `✕ ${tr('Exit full screen')}` : `⛶ ${tr('Full screen')}`}
+        </button>
+      </div>
+      <iframe ref={frame} title="Car Arena" src={`${base}/car-arena/index.html?embed=1&v=solo-controls`}
+        className="min-h-0 w-full flex-1 border-0" allow="fullscreen; autoplay" />
       {fallback && <p role="status" className="pointer-events-none absolute left-1/2 top-12 z-10 w-max -translate-x-1/2 max-w-[19rem] rounded-lg bg-black/80 px-3 py-2 text-xs text-white" dir="auto">{document.documentElement.lang === 'ar' ? 'اللعبة هتملى الصفحة بس في المتصفح ده. جرّب تفتحها في Chrome.' : 'Fills the page only in this browser. Try opening it in Chrome.'}</p>}
     </div>
   );
