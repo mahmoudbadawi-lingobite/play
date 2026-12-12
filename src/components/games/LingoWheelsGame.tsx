@@ -26,33 +26,6 @@ export function fuelRunQuestions(items: GameProps['items']) {
       .filter(x => typeof x === 'string' && clean(x) && clean(x) !== clean(answer)).map(x => [clean(x), x.trim()])).values()].slice(0, 3);
     const correct = index % (wrong.length + 1);
     const options = wrong.slice();
-import type { GameProps } from './GameShell';
-
-const clean = (s: string) => s.normalize('NFKC').trim().toLowerCase();
-const imageDependent = /\b(?:picture|image|photo)\b|^(?:i can see|this is|these are|it is|there (?:is|are))(?:\s+an?)?\s+[_…\.\s]+[?!.]?$/i;
-function pictureURL(raw?: string) {
-  if (!raw?.trim()) return undefined;
-  try {
-    const url = new URL(raw, location.href);
-    return url.protocol === 'https:' || (url.protocol === 'http:' && url.origin === location.origin) ? url.href : undefined;
-  } catch { return undefined; }
-}
-export function fuelRunQuestions(items: GameProps['items']) {
-  const candidates = [...new Map(items.filter(i => i.term?.trim() && i.clue?.trim()).map(i => [clean(i.term), i])).values()];
-  const clueCounts = new Map<string, number>();
-  for (const i of candidates) clueCounts.set(clean(i.clue), (clueCounts.get(clean(i.clue)) ?? 0) + 1);
-  const requiresPicture = (i: typeof candidates[number]) => imageDependent.test(i.clue.trim()) ||
-    ((clueCounts.get(clean(i.clue)) ?? 0) > 1 && !i.clue.includes('['));
-  const textOnly = candidates.filter(i => !requiresPicture(i));
-  const picked = candidates.slice(0, 6);
-  const used = new Set(picked.map(i => clean(i.term)));
-  const reserves = textOnly.filter(i => !used.has(clean(i.term)));
-  function choices(item: typeof candidates[number], index: number, prompt: string) {
-    const answer = item.term.trim();
-    const wrong = [...new Map([...(Array.isArray(item.wrong) ? item.wrong : []), ...candidates.map(i => i.term)]
-      .filter(x => typeof x === 'string' && clean(x) && clean(x) !== clean(answer)).map(x => [clean(x), x.trim()])).values()].slice(0, 3);
-    const correct = index % (wrong.length + 1);
-    const options = wrong.slice();
     options.splice(correct, 0, answer);
     return { prompt, options, correct };
   }
