@@ -10,6 +10,11 @@ export interface GameDefinition {
   isCompatible: (items: ContentItem[]) => boolean;
 }
 
+export const isLingoWheelsCompatible = (items: ContentItem[]) => {
+  const usable = items.filter(i => i.term?.trim() && i.clue?.trim());
+  return new Set(usable.map(i => i.term.trim().toLowerCase())).size >= 4;
+};
+
 export const GAME_DEFINITIONS: GameDefinition[] = [
   {
     key: 'critter-clash',
@@ -58,6 +63,15 @@ export const GAME_DEFINITIONS: GameDefinition[] = [
     minItems: 4,
     requiresImages: false,
     isCompatible: (items) => items.length >= 4 && new Set(items.map((i) => i.term.trim().toLowerCase())).size >= 3,
+  },
+  {
+    key: 'lingo-wheels',
+    name: 'Lingo Wheels: Fuel Run',
+    description: 'Drive through the desert and answer your set’s questions at fuel stations and red lights.',
+    icon: '🚙',
+    minItems: 4,
+    requiresImages: false,
+    isCompatible: isLingoWheelsCompatible,
   },
   {
     key: 'memory-match',
@@ -121,9 +135,9 @@ export const GAME_DEFINITIONS: GameDefinition[] = [
 // whether the content would otherwise technically qualify.
 const SKILL_EXCLUSIONS: Record<SkillTemplate, GameKey[]> = {
   vocabulary: [],
-  reading: ['typing-race', 'hangman'],
+  reading: ['lingo-wheels', 'typing-race', 'hangman'],
   grammar: ['memory-match', 'word-builder', 'picture-match'],
-  spelling: ['memory-match', 'picture-match'],
+  spelling: ['lingo-wheels', 'memory-match', 'picture-match'],
 };
 
 export function compatibleGames(items: ContentItem[], skill: SkillTemplate): GameDefinition[] {

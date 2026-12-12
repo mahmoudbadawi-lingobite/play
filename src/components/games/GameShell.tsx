@@ -1,3 +1,4 @@
+import { LingoWheelsGame } from './LingoWheelsGame';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -92,6 +93,7 @@ const GAME_COMPONENTS: Record<GameKey, React.ComponentType<GameProps>> = {
   'hangman': HangmanGame,
   'critter-clash': CritterClashGame,
   'car-arena': CarArenaGame,
+  'lingo-wheels': LingoWheelsGame,
 };
 
 export function GameShell() {
@@ -237,7 +239,7 @@ export function GameShell() {
     );
   }
 
-  const ownFullscreen = gameKey === 'critter-clash' || gameKey === 'word-racer' || gameKey === 'car-arena';
+  const ownFullscreen = gameKey === 'critter-clash' || gameKey === 'word-racer' || gameKey === 'car-arena' || gameKey === 'lingo-wheels';
   return (
     <div className={fs ? 'fixed inset-0 z-[100] overflow-y-auto bg-background' : undefined} data-fullscreen={fs ? 'on' : undefined}>
     <div className="mx-auto max-w-3xl px-4 py-8">

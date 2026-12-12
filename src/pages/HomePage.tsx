@@ -67,6 +67,7 @@ export function HomePage() {
           { key: 'treasure-hunt', icon: '🗺️', title: 'Treasure Hunt' },
           { key: 'block-quest', icon: '🧱', title: 'Block Quest' },
           { key: 'word-racer', icon: '🏎️', title: 'Word Racer' },
+          { key: 'lingo-wheels', icon: '🚙', title: 'Lingo Wheels: Fuel Run' },
           { key: 'memory-match', icon: '🧠', title: 'Memory Match' },
           { key: 'typing-race', icon: '⌨️', title: 'Typing Race' },
           { key: 'word-builder', icon: '🔤', title: 'Word Builder' },
