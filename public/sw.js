@@ -1,7 +1,7 @@
 // LingoBite Play Service Worker — makes the app installable and gives an offline shell.
 // It deliberately does NOT cache game media (models, videos, sounds, art): those are large and change often,
 // so they always come straight from the network. Bump CACHE_NAME to make every client drop its old cache.
-const CACHE_NAME = 'lingobite-play-v2';
+const CACHE_NAME = 'lingobite-play-v3';
 const SCOPE = self.registration.scope; // e.g. https://play.example.org/
 const PRECACHE = ['logo-192.png', 'logo-512.png', 'apple-touch-icon.png', 'favicon.ico', 'manifest.json'];
 
@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lingobite-play-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -32,23 +32,27 @@ self.addEventListener('fetch', (event) => {
 
   // Pages: network-first so a new deploy shows immediately; the cached shell is used only when offline.
   if (req.mode === 'navigate') {
-    // Car Arena is a separate game page, not the app shell: never store it as the offline
-    // page, and never serve the shell in its place. Plain network-only.
-    if (url.pathname.startsWith('/car-arena')) {
+    // Never let a game document replace the Play shell, including top-level frame links.
+    const rawFuelRun = /\/(?:[^/]*-)?lingo-wheels\.html$/i.test(url.pathname);
+    if (req.destination !== 'document' || rawFuelRun || url.pathname.startsWith('/car-arena')) {
       event.respondWith(fetch(req));
       return;
     }
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(new URL('index.html', SCOPE), copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(new URL('index.html', SCOPE)).then((r) => r || Response.error()))
-    );
+    const network = fetch(req);
+    const cacheKey = new URL('index.html', SCOPE);
+    event.waitUntil(network.then(async (res) => {
+      if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) return;
+      const copy = res.clone();
+      const text = await copy.clone().text();
+      if (text.includes('<div id="root"></div>')) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(cacheKey, copy);
+      }
+    }).catch(() => {}));
+    event.respondWith(network.catch(async () => {
+      const cache = await caches.open(CACHE_NAME);
+      return (await cache.match(cacheKey)) || Response.error();
+    }));
     return;
   }
 
