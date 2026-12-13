@@ -1,6 +1,6 @@
 import { LingoWheelsGame } from './LingoWheelsGame';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGuestProgress } from '../../contexts/GuestProgressContext';
@@ -30,6 +30,8 @@ export interface GameProps {
   /** The content set's skill - lets a game pick question styles that suit it. */
   skill?: SkillTemplate;
   /** `xpOverride` lets a game that scores its own XP (Critter Clash) replace the usual accuracy-based amount. */
+  /** Exit back to this lesson’s game picker without recording a result. */
+  onExit?: () => void;
   onFinish: (accuracyPercent: number, xpOverride?: number) => void;
   /** Round length chosen by the player (how many questions to play). Games without a chooser ignore it. */
   maxQuestions?: number;
@@ -111,6 +113,7 @@ export function GameShell() {
   const [finished, setFinished] = useState(false);
   const [accuracy, setAccuracy] = useState(0);
   const [xpEarned, setXpEarned] = useState(0);
+  const navigate = useNavigate();
   const startRef = useRef<number>(Date.now());
   const countedRef = useRef(false);
   const [rounds, setRounds] = useState<number | null>(null);
@@ -239,13 +242,14 @@ export function GameShell() {
     );
   }
 
+  const backToGames = `/play/${set.id}${(() => { const q = new URLSearchParams(); if (ref) q.set('ref', ref); const n = searchParams.get('n'); if (n) q.set('n', n); const s = q.toString(); return s ? `?${s}` : ''; })()}`;
   const ownFullscreen = gameKey === 'critter-clash' || gameKey === 'word-racer' || gameKey === 'car-arena' || gameKey === 'lingo-wheels';
   return (
     <div className={fs ? 'fixed inset-0 z-[100] overflow-y-auto bg-background' : undefined} data-fullscreen={fs ? 'on' : undefined}>
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-3 flex items-center justify-between gap-2">
       <Link
-        to={`/play/${set.id}${(() => { const q = new URLSearchParams(); if (ref) q.set('ref', ref); const n = searchParams.get('n'); if (n) q.set('n', n); const s = q.toString(); return s ? `?${s}` : ''; })()}`}
+        to={backToGames}
         className="inline-flex items-center gap-1 rounded-full border border-border bg-white/80 px-3 py-1.5 text-sm font-semibold text-primary shadow-sm hover:border-secondary"
         data-testid="back-to-games"
       >
@@ -263,7 +267,7 @@ export function GameShell() {
         {choice && rounds == null ? (
           <RoundChooser gameKey={gameKey} choice={choice} onStart={(n) => { setRounds(n); startRef.current = Date.now(); }} />
         ) : (
-          <GameComponent key={roundKey} items={playItems} allItems={set.items} skill={set.skill} maxQuestions={opts ? effectiveRounds ?? undefined : undefined} onFinish={handleFinish} />
+          <GameComponent key={roundKey} items={playItems} allItems={set.items} skill={set.skill} maxQuestions={opts ? effectiveRounds ?? undefined : undefined} onFinish={handleFinish} onExit={gameKey === 'lingo-wheels' ? () => navigate(backToGames) : undefined} />
         )}
       </div>
     </div>
