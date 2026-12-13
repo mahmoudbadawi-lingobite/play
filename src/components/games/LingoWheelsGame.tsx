@@ -92,7 +92,7 @@ export function LingoWheelsGame({ items, skill, onFinish, onExit }: GameProps) {
   }, [questions, supported]);
   if (!supported) return <p role="status">Fuel Run needs at least four different questions from a vocabulary or grammar set.</p>;
   return <iframe ref={frame} title="Lingo Wheels: Fuel Run"
-    src={`${import.meta.env.BASE_URL}1-4-5-lingo-wheels.html?v=82`}
+    src={`${import.meta.env.BASE_URL}2-fuel-run-driving-v83.html?v=83`}
     allow="fullscreen; autoplay" allowFullScreen
     className="block w-full rounded-xl border border-border bg-black" style={{ height: 'min(82dvh, 660px)', minHeight: 285 }}
     onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin)} />;
