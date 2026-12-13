@@ -5173,6 +5173,14 @@ let roadGL;
 resetTraffic();
 const internalParams=new URLSearchParams(location.search);
 const launch=$('beginRun');launch.disabled=true;launch.textContent='Waiting for Play questions…';
+function showLegacyExit(){
+ if(classroomReady||document.getElementById('legacyFuelRunExit'))return;
+ launch.textContent=parent===window?'Open Fuel Run from Play':'Still waiting for Play questions';
+ const exit=document.createElement('a');exit.id='legacyFuelRunExit';exit.href='/?fuel-run-recover=1';exit.target='_top';exit.textContent='Back to LingoBite Play';
+ exit.style.cssText='display:block;margin:.8rem auto;color:#ffd969;text-align:center';launch.after(exit);
+}
+if(parent===window)showLegacyExit();else setTimeout(showLegacyExit,9000);
+
 $('savePlayResult').onclick=()=>{
  if(!classroomReady||classroomSent||runPhase!=='finished')return;
  classroomSent=true;$('savePlayResult').disabled=true;
@@ -5200,7 +5208,7 @@ let loadingQuestions=false;
  }catch{loadingQuestions=false;launch.textContent='These questions could not be loaded';return;}
  fixtureStops=routePlan.stops;crossings=routePlan.crossings;FINISH=routePlan.finish;home();
  try {const surface=document.querySelector('#roadGL');roadGL=window.createRoadView(surface,road,heading,playerPlate,fixtureStops,garageCars,{...routePlan,traffic:TRAFFIC});surface.hidden=false;canvas.hidden=true;}catch(e){console.warn('3D view unavailable',e);}
- classroomReady=true;launch.disabled=false;launch.textContent='Start drive';resize();
+ classroomReady=true;document.getElementById('legacyFuelRunExit')?.remove();launch.disabled=false;launch.textContent='Start drive';resize();
 });
 function render(){updateEngine();updateSiren();if(roadGL){roadGL.draw(state);drawImpact();updateHud();if(window.__qa){Object.assign(window.__qa, {scene:roadGL.snap});window.__qa.point={x:roadGL.snap.x*960,y:roadGL.snap.y*436,yaw:state.yaw,lat:state.lat,z:state.z};}return;}drawImpact();g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);const grad=g.createLinearGradient(0,0,0,horizon+42);grad.addColorStop(0,'#687f97');grad.addColorStop(1,'#c8d8df');g.fillStyle=grad;g.fillRect(0,0,W,H);g.fillStyle='#829092';g.fillRect(0,horizon,W,H-horizon);
  band(-21.4,-7.1,'#525c65');band(-7.1,-ROAD,'#b9bec0');band(-ROAD,ROAD,'#414b55');band(ROAD,ROAD+.68,'#7f8a90');

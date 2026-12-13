@@ -5390,6 +5390,14 @@ let roadGL;
 resetTraffic();
 const internalParams=new URLSearchParams(location.search);
 const launch=$('beginRun'),routePicker=$('fuelRoute');routePicker.disabled=true;launch.disabled=true;launch.textContent='Waiting for Play questions…';
+function showLegacyExit(){
+ if(classroomReady||document.getElementById('legacyFuelRunExit'))return;
+ launch.textContent=parent===window?'Open Fuel Run from Play':'Still waiting for Play questions';
+ const exit=document.createElement('a');exit.id='legacyFuelRunExit';exit.href='/?fuel-run-recover=1';exit.target='_top';exit.textContent='Back to LingoBite Play';
+ exit.style.cssText='display:block;margin:.8rem auto;color:#ffd969;text-align:center';launch.after(exit);
+}
+if(parent===window)showLegacyExit();else setTimeout(showLegacyExit,9000);
+
 $('savePlayResult').onclick=()=>{
  if(!classroomReady||classroomSent||runPhase!=='finished')return;
  classroomSent=true;$('savePlayResult').disabled=true;
@@ -5434,7 +5442,7 @@ if(parent!==window){
   routePlan=planRoute({questions:ready});
  }catch{loadingQuestions=false;launch.textContent='These questions could not be loaded';return;}
  fixtureStops=routePlan.stops;crossings=routePlan.crossings;FINISH=routePlan.finish;home();
- classroomReady=true;routePicker.disabled=false;launch.disabled=false;launch.textContent='Start drive';resize();
+ classroomReady=true;document.getElementById('legacyFuelRunExit')?.remove();routePicker.disabled=false;launch.disabled=false;launch.textContent='Start drive';resize();
 });
 function ensureRouteScene(){
  const theme=routePicker.value==='coast'?'coast':'desert';
