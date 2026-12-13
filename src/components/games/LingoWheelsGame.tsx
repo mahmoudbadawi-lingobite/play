@@ -55,7 +55,7 @@ export function fuelRunQuestions(items: GameProps['items']) {
   });
 }
 
-export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
+export function LingoWheelsGame({ items, skill, onFinish, onExit }: GameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const sent = useRef(false);
   const finish = useRef(onFinish);
@@ -66,6 +66,10 @@ export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
     function receive(event: MessageEvent) {
       if (!supported || event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
       const data = event.data;
+      if (data?.type === 'lingo-wheels:exit') {
+        onExit?.();
+        return;
+      }
       if (data?.type === 'lingo-wheels:ready') {
         frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin);
         return;
@@ -78,7 +82,7 @@ export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
     }
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [questions, supported]);
+  }, [questions, supported, onExit]);
   useEffect(() => {
     function sendQuestions() {
       if (supported) frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin);
@@ -88,7 +92,7 @@ export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
   }, [questions, supported]);
   if (!supported) return <p role="status">Fuel Run needs at least four different questions from a vocabulary or grammar set.</p>;
   return <iframe ref={frame} title="Lingo Wheels: Fuel Run"
-    src={`${import.meta.env.BASE_URL}1-4-3-lingo-wheels.html?v=80`}
+    src={`${import.meta.env.BASE_URL}1-4-4-lingo-wheels.html?v=81`}
     allow="fullscreen; autoplay" allowFullScreen
     className="block w-full rounded-xl border border-border bg-black" style={{ height: 'min(82dvh, 660px)', minHeight: 285 }}
     onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin)} />;
