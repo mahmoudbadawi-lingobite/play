@@ -66,6 +66,10 @@ export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
     function receive(event: MessageEvent) {
       if (!supported || event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
       const data = event.data;
+      if (data?.type === 'lingo-wheels:ready') {
+        frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin);
+        return;
+      }
       if (data?.type === 'lingo-wheels:finish' && !sent.current && data.total === questions.length &&
           Number.isInteger(data.correct) && data.correct >= 0 && data.correct <= data.total) {
         sent.current = true;
@@ -75,9 +79,16 @@ export function LingoWheelsGame({ items, skill, onFinish }: GameProps) {
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, [questions, supported]);
+  useEffect(() => {
+    function sendQuestions() {
+      if (supported) frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin);
+    }
+    window.addEventListener('pageshow', sendQuestions);
+    return () => window.removeEventListener('pageshow', sendQuestions);
+  }, [questions, supported]);
   if (!supported) return <p role="status">Fuel Run needs at least four different questions from a vocabulary or grammar set.</p>;
   return <iframe ref={frame} title="Lingo Wheels: Fuel Run"
-    src={`${import.meta.env.BASE_URL}2-4-2-lingo-wheels.html?v=79`}
+    src={`${import.meta.env.BASE_URL}1-4-3-lingo-wheels.html?v=80`}
     allow="fullscreen; autoplay" allowFullScreen
     className="block w-full rounded-xl border border-border bg-black" style={{ height: 'min(82dvh, 660px)', minHeight: 285 }}
     onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'lingo-wheels:init', questions }, location.origin)} />;
