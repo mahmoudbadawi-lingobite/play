@@ -98,10 +98,33 @@ const GAME_COMPONENTS: Record<GameKey, React.ComponentType<GameProps>> = {
   'lingo-wheels': LingoWheelsGame,
 };
 
+// Private Tutor uses the current quiz-tab origin, but never a credential in the URL.
+// The loopback origin is allowed only for this frontend's development build.
+const privateTutorOrigin = import.meta.env.DEV ? 'http://127.0.0.1:5175' : 'https://private.lingobite.org';
+const privatePlayOrigin = import.meta.env.DEV ? 'http://127.0.0.1:5191' : 'https://play.lingobite.org';
+
 export function GameShell() {
   const { setId, gameKey } = useParams<{ setId: string; gameKey: GameKey }>();
   const [searchParams] = useSearchParams();
   const ref = searchParams.get('ref');
+  const privateAssigned = !ref && window.location.origin === privatePlayOrigin && searchParams.get('ltHomework') === '1';
+  const privateGrant = useRef<string | null>(null);
+  const [practiceState, setPracticeState] = useState<'connecting' | 'ready' | 'saving' | 'saved' | 'retry' | 'expired'>('connecting');
+  useEffect(() => {
+    if (!privateAssigned) return;
+    const source = window.opener;
+    if (!source) { setPracticeState('expired'); return; }
+    let done = false;
+    const ready = () => source.postMessage({ type: 'lingotrace-practice-ready-v1' }, privateTutorOrigin);
+    function onInit(event: MessageEvent) {
+      if (event.origin !== privateTutorOrigin || event.source !== source || event.data?.type !== 'lingotrace-practice-init-v1' || typeof event.data.grant !== 'string' || !/^ptv1_[a-f0-9]{64}$/.test(event.data.grant)) return;
+      done = true; privateGrant.current = event.data.grant; setPracticeState('ready'); window.opener = null; close();
+    }
+    window.addEventListener('message', onInit);
+    const repeat = window.setInterval(ready, 250), timeout = window.setTimeout(() => { if (!done) setPracticeState('expired'); close(); }, 12000);
+    function close() { window.clearInterval(repeat); window.clearTimeout(timeout); window.removeEventListener('message', onInit); }
+    ready(); return close;
+  }, [privateAssigned]);
   const { t } = useTranslation();
   const { profile, isGuest } = useAuth();
   const ratingStats = useRatingStats();
@@ -134,13 +157,13 @@ export function GameShell() {
       setSet(s);
       registerRecordings(s?.items ?? []);
       setLoading(false);
-      if (s && !countedRef.current) {
+      if (s && !privateAssigned && !countedRef.current) {
         countedRef.current = true;
         incrementPlayCount(s.id);
       }
       startRef.current = Date.now();
     });
-  }, [setId]);
+  }, [setId, privateAssigned]);
 
   const opts = useMemo(() => (set && gameKey ? roundOptions(gameKey, set.items) : null), [set, gameKey]);
   // A teacher can fix the round length in the link (?n=10). It is capped to the set size and the game's own maximum;
@@ -151,7 +174,7 @@ export function GameShell() {
     const cap = Math.max(...ROUND_CHOICES[gameKey]!.options);
     return Math.max(opts.options[0], Math.min(n, cap, availableCount(gameKey, set!.items)));
   }, [opts, gameKey, set, searchParams]);
-  const choice = opts && !ref && preset == null ? opts : null;
+  const choice = opts && !ref && !privateAssigned && preset == null ? opts : null;
   const effectiveRounds = rounds ?? preset;
   const playItems = useMemo(() => {
     if (!set) return [];
@@ -168,6 +191,23 @@ export function GameShell() {
     return <p className="p-8 text-center text-muted-foreground">{tr('This game isn\'t available.')}</p>;
   }
 
+  const privateL = (ar: string, en: string) => document.documentElement.lang.startsWith('ar') ? ar : en;
+  if (privateAssigned && (practiceState === 'connecting' || (practiceState === 'expired' && !finished))) {
+    return <p role="status" className="p-8 text-center text-muted-foreground">{practiceState === 'connecting' ? privateL('جارٍ فتح تدريب الواجب…', 'Connecting to Homework practice…') : privateL('افتح اللعبة مرة أخرى من صفحة الواجب في المعلم الخاص.', 'Open the game again from Private Tutor Homework.')}</p>;
+  }
+  async function sendPracticeScore(percentage: number) {
+    if (!privateGrant.current || !set || !gameKey) { setPracticeState('expired'); return; }
+    setPracticeState('saving');
+    try {
+      const result = await fetch(privateTutorOrigin + '/api/homework/play-result', {
+        method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ grant: privateGrant.current, set: set.id, game: gameKey, accuracy: percentage }),
+      });
+      if (result.status === 403 || result.status === 410) { setPracticeState('expired'); return; }
+      const data = await result.json(); if (!result.ok || data.recorded !== true) throw Error('Practice score unavailable.');
+      privateGrant.current = null; setPracticeState('saved');
+    } catch { setPracticeState('retry'); }
+  }
   const GameComponent = GAME_COMPONENTS[gameKey];
   const gameDef = getGameDefinition(gameKey);
 
@@ -178,7 +218,9 @@ export function GameShell() {
     setXpEarned(earned);
     setFinished(true);
 
-    if (ref) {
+    if (privateAssigned) {
+      await sendPracticeScore(accuracyPercent);
+    } else if (ref) {
       // A LingoTrace-assigned link — score it without needing any Play
       // account (even if one happens to be signed in on this browser), and
       // relay it to LingoTrace. See patch_guest_game_results.sql.
@@ -213,29 +255,32 @@ export function GameShell() {
           {avatar.gender ? (
             <AvatarImage gender={avatar.gender} look={avatar.looks[avatar.gender]} view="body" size={112} className="mx-auto" />
           ) : (
-            <span className="text-4xl">🎉</span>
+            <span className="text-4xl" aria-hidden="true">{privateAssigned ? '✓' : '🎉'}</span>
           )}
           <h2 className="mt-3 font-display text-2xl font-bold text-primary">{tr('Nice work!')}</h2>
           <p className="mt-1 text-muted-foreground">{set.title} · {tr(gameDef.name)}</p>
-          <div className="mt-6 grid grid-cols-2 gap-4">
+          <div className={privateAssigned ? "mt-6" : "mt-6 grid grid-cols-2 gap-4"}>
             <div>
               <p className="text-sm text-muted-foreground">{tr('Accuracy')}</p>
               <p className="font-display text-2xl font-bold text-secondary">{accuracy}%</p>
             </div>
-            <div>
+            {!privateAssigned && <div>
               <p className="text-sm text-muted-foreground">{tr('XP earned')}</p>
               <p className="font-display text-2xl font-bold text-primary">+{xpEarned}</p>
-            </div>
+            </div>}
           </div>
-          {isGuest && <p className="mt-4 text-xs text-muted-foreground">{t('guestNoticeSave')} (session XP: {guestXP})</p>}
-          <RateGame gameKey={gameKey} userId={profile?.uid} />
+          {privateAssigned && <div role="status" className="mt-4 text-sm text-muted-foreground">{practiceState === 'saved' ? privateL('درجة التدريب اتحفظت في الواجب.', 'Practice score saved in Homework.') : practiceState === 'retry' ? <button className="underline" onClick={() => void sendPracticeScore(accuracy)}>{privateL('أعد محاولة حفظ الدرجة','Retry saving practice score')}</button> : practiceState === 'expired' ? privateL('انتهت صلاحية التدريب. افتح اللعبة من الواجب مرة أخرى.', 'This practice session expired. Reopen the game from Homework.') : privateL('جارٍ حفظ درجة التدريب…', 'Saving practice score…')}</div>}
+          {!privateAssigned && isGuest && <p className="mt-4 text-xs text-muted-foreground">{t('guestNoticeSave')} (session XP: {guestXP})</p>}
+          {!privateAssigned && <RateGame gameKey={gameKey} userId={profile?.uid} />}
           <div className="mt-6 flex justify-center gap-3">
-            <button onClick={() => { setFinished(false); setRounds(null); setRoundKey((k) => k + 1); startRef.current = Date.now(); }} className="rounded-lg bg-secondary px-4 py-2 text-sm font-semibold text-secondary-foreground">
+            {!privateAssigned && <button onClick={() => { setFinished(false); setRounds(null); setRoundKey((k) => k + 1); startRef.current = Date.now(); }} className="rounded-lg bg-secondary px-4 py-2 text-sm font-semibold text-secondary-foreground">
               {tr('Play again')}
-            </button>
-            <Link to="/library" className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary">
+            </button>}
+            {privateAssigned ? <a href={privateTutorOrigin + '/'} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary">
+              {privateL('الرجوع للمعلم الخاص', 'Back to Private Tutor')}
+            </a> : <Link to="/library" className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-primary">
               {tr('Back to library')}
-            </Link>
+            </Link>}
           </div>
         </div>
       </div>
